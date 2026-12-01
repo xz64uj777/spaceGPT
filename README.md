@@ -15,6 +15,10 @@ pnpm smoke     # After build: browser playthrough of both missions, settings and
 
 ## SpaceGPT changes
 
+- Relay Seven now starts on an Earth launch pad. Press E, W, or Ignite Engines for an 18-second guided ascent to a simulated 120 km altitude, then take manual orbital control.
+- Ship-local rotation and RCS, stabilized chase camera, and corrected nose direction after docking.
+- Launch is intentionally scaled and guided, not an orbital-mechanics solver.
+
 - Independent local save and campaign keys.
 - Docked spacecraft hold position and attitude; EVA remains available.
 - Local assets work in dev and production.

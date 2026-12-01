@@ -9,6 +9,12 @@ export function syncTouchAction(root: HTMLElement, hud: HudSnapshot): void {
   if (!document.body.classList.contains('has-touch')) return
   const button = root.querySelector<HTMLButtonElement>('.context-action')
   if (!button) return
+  if (hud.stage === 'launch') {
+    button.disabled = hud.launchIgnited
+    button.hidden = hud.launchIgnited
+    button.classList.toggle('is-near', !hud.launchIgnited)
+    return
+  }
   const near = hud.stage === 'eva' ? hud.serviceDistance < 12 : hud.dockDistance < 26 || hud.stage === 'docked'
   button.disabled = false
   button.hidden = false

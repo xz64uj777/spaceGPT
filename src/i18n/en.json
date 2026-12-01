@@ -230,5 +230,16 @@
   "status.captureReady": "DOCKING READY",
   "status.brakeNow": "BRAKE NOW",
   "status.docked": "DOCKED — SECURE",
-  "status.oxygenLow": "LOW SUIT OXYGEN"
+  "status.oxygenLow": "LOW SUIT OXYGEN",
+  "stage.launch": "ASCENT",
+  "flight.stage.launch": "ASCENT",
+  "objective.launch.ignite": "Ignite engines and lift off",
+  "objective.launch.ascent": "Guided ascent to orbit",
+  "action.ignite": "IGNITE ENGINES",
+  "status.padReady": "PAD READY",
+  "status.ascent": "ASCENT GUIDANCE",
+  "launch.destination": "EARTH · LAUNCH COMPLEX",
+  "launch.altitude": "ALTITUDE",
+  "launch.hint": "Press E, W or tap Ignite Engines. Guidance handles the initial climb.",
+  "message.orbitReached": "Orbital insertion complete. You have manual flight control."
 }

@@ -4,6 +4,7 @@ import type { Audio } from '../src/engine/audio'
 import type { Input } from '../src/engine/input'
 import type { Renderer } from '../src/engine/renderer'
 import { CONFIG } from '../src/game/config'
+import { LAUNCH_SECONDS } from '../src/game/launch'
 import { Game } from '../src/game/game'
 import type { MissionId } from '../src/game/missions'
 
@@ -77,6 +78,39 @@ describe('Orbital mission simulation', () => {
     expect(game.mode).toBe('playing')
     expect(countMeshes(game.shipRoot)).toBeGreaterThan(5)
     expect(countMeshes(game.avatarRoot)).toBeGreaterThan(5)
+  })
+
+  it('starts the first mission on the pad and transitions from guided launch into manual orbital flight', () => {
+    const { game, message } = buildGame()
+    game.start('relay', true)
+    expect(game.stage).toBe('launch')
+    expect(game.hud().launchAltitudeKm).toBe(0)
+    expect(game.hud().launchIgnited).toBe(false)
+    expect(new THREE.Vector3(0, 0, -1).applyQuaternion(game.shipRoot.quaternion).y).toBeCloseTo(1)
+    game.step(2)
+    expect(game.hud().launchAltitudeKm).toBe(0)
+    game.requestInteract()
+    game.step(1)
+    expect(game.hud().launchIgnited).toBe(true)
+    expect(game.hud().launchAltitudeKm).toBeGreaterThan(0)
+    for (let i = 0; i < LAUNCH_SECONDS; i++) game.step(1)
+    expect(game.stage).toBe('approach')
+    expect(game.mode).toBe('playing')
+    expect(game.velocity.z).toBeLessThan(0)
+    expect(game.hud().launchIgnited).toBe(false)
+    expect(message).toHaveBeenCalledWith('message.orbitReached')
+  })
+
+  it('keeps the nose pointing toward the docking collar after capture', () => {
+    const { game } = buildGame()
+    game.start('relay')
+    game.shipRoot.position.copy(game.targetPosition).add(new THREE.Vector3(0, 0, 8))
+    game.requestInteract()
+    game.step(1 / 60)
+    expect(game.stage).toBe('docked')
+    const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(game.shipRoot.quaternion)
+    const target = game.targetPosition.clone().sub(game.shipRoot.position).normalize()
+    expect(nose.dot(target)).toBeCloseTo(1)
   })
 
   it('accelerates the playable ship under direct thrust and independent RCS strafe input', () => {

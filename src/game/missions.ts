@@ -1,7 +1,7 @@
 import type { DebrisSpec } from './debris'
 
 export type MissionId = 'relay' | 'lunar' | 'kessler'
-export type MissionStage = 'approach' | 'docked' | 'eva' | 'complete' | 'failed'
+export type MissionStage = 'launch' | 'approach' | 'docked' | 'eva' | 'complete' | 'failed'
 export type CampaignProgress = { relayComplete: boolean; lunarComplete: boolean; kesslerComplete: boolean }
 
 export type MissionDefinition = {

@@ -68,7 +68,7 @@ async function boot(): Promise<void> {
       return
     }
     touch?.releaseAll()
-    game.start(id)
+    game.start(id, id === 'relay')
     ui.hidePause()
     ui.hideDebrief()
     ui.showFlight(id)

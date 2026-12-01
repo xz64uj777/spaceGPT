@@ -230,5 +230,16 @@
   "status.captureReady": "可以对接",
   "status.brakeNow": "立即制动",
   "status.docked": "对接已锁定",
-  "status.oxygenLow": "舱外服氧气不足"
+  "status.oxygenLow": "舱外服氧气不足",
+  "stage.launch": "上升",
+  "flight.stage.launch": "上升",
+  "objective.launch.ignite": "点火并起飞",
+  "objective.launch.ascent": "引导上升至轨道",
+  "action.ignite": "发动机点火",
+  "status.padReady": "发射台就绪",
+  "status.ascent": "上升引导",
+  "launch.destination": "地球 · 发射场",
+  "launch.altitude": "高度",
+  "launch.hint": "按 E、W 或点击点火。引导系统控制初始爬升。",
+  "message.orbitReached": "入轨完成。现在可以手动飞行。"
 }

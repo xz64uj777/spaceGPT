@@ -322,3 +322,11 @@ body.has-touch .context-action b { display: none; }
 .approach-data .data-row b { font-size: 12px; }
 .flight-speed.is-unsafe, .eva-data.is-critical .oxygen-value { color: #f09a8c; }
 .eva-data.is-critical .oxygen-fill { background: #f09a8c; }
+
+/* Launch prologue HUD */
+.launch-data { margin-top: 15px; }
+.launch-data .meter { margin-top: 7px; }
+.launch-data .launch-progress { background: var(--cyan); }
+.launch-status { color: var(--cyan) !important; font-size: 10px !important; }
+.launch-note { color: #c4d2d8; font-size: 10px; line-height: 1.45; }
+.is-launch .control-hint { display: none; }

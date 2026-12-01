@@ -7,7 +7,8 @@ function hud(patch: Partial<HudSnapshot> = {}): HudSnapshot {
     mission: 'relay', stage: 'approach', speed: 0, distanceKm: 240, objectiveKey: 'objective.relay.approach',
     actionKey: 'action.dock', canDock: false, dockDistance: 78, oxygen: 100, tether: 0, tetherLimit: 28,
     serviceDistance: 20, canService: false, statusKey: 'status.nominal', hull: 100, hazard: false,
-    closingSpeed: 0, alignmentDegrees: 0, brakingDistance: 0, dockSpeedLimit: 7, ...patch,
+    closingSpeed: 0, alignmentDegrees: 0, brakingDistance: 0, dockSpeedLimit: 7,
+    launchAltitudeKm: 0, launchIgnited: false, ...patch,
   }
 }
 

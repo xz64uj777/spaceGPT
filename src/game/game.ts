@@ -9,6 +9,7 @@ import { canServiceRelay, dockingReadiness, MISSION_DEFINITIONS, scaledMissionRa
 import type { ModelSet } from './model-loading'
 import { createFallbackAstronaut, createFallbackShuttle } from './model-fallbacks'
 import { tuning } from './tuning'
+import { createLaunchComplex, launchTrajectory } from './launch'
 
 export type GameMode = 'title' | 'playing' | 'paused' | 'ended'
 export type GameHooks = {
@@ -22,6 +23,7 @@ type HudData = {
   serviceDistance: number; canService: boolean; statusKey: string
   hull: number; hazard: boolean
   closingSpeed: number; alignmentDegrees: number; brakingDistance: number; dockSpeedLimit: number
+  launchAltitudeKm: number; launchIgnited: boolean
 }
 
 const UP = new THREE.Vector3(0, 1, 0)
@@ -61,6 +63,12 @@ export class Game {
   private readonly lunarGroup = new THREE.Group()
   private readonly moonGroup = new THREE.Group()
   private readonly earth: THREE.Mesh
+  private readonly earthOrbit: THREE.LineLoop
+  private readonly launchComplex = createLaunchComplex()
+  private readonly daySky = new THREE.Color('#76b5e0')
+  private readonly spaceSky = new THREE.Color('#050a16')
+  private launchElapsed = 0
+  private launchIgnited = false
   private readonly station: THREE.Group
   private readonly lunarOutpost: THREE.Group
   private readonly avatarVisual = new THREE.Group()
@@ -103,12 +111,14 @@ export class Game {
     this.earth = createPlanet(68, '#154c83', 'earth')
     this.earth.position.set(110, -42, 105)
     this.scene.add(this.earth)
-    const earthOrbit = circleLine(79, '#335574', 0.35)
+    const earthOrbit = this.earthOrbit = circleLine(79, '#335574', 0.35)
     earthOrbit.position.copy(this.earth.position)
     earthOrbit.rotation.x = Math.PI / 2.35
     this.scene.add(earthOrbit)
     this.backgroundOrbit = circleLine(30, '#54606c', 0.27)
     this.scene.add(this.backgroundOrbit)
+    this.launchComplex.visible = false
+    this.scene.add(this.launchComplex)
     this.moonGroup.add(createPlanet(23, '#737984', 'moon'))
     this.moonGroup.visible = false
     this.scene.add(this.moonGroup)
@@ -159,7 +169,8 @@ export class Game {
     this.camera.lookAt(0, 0, -5)
   }
 
-  start(id: MissionId): void {
+  start(id: MissionId, fromSurface = false): void {
+    this.resetLaunchEnvironment()
     tuning.activate('run')
     this.missionId = id
     this.stage = 'approach'
@@ -191,8 +202,61 @@ export class Game {
     this.evaRoot.position.copy(this.servicePosition)
     const debris = MISSION_DEFINITIONS[id].debris
     if (debris) this.spawnDebris(debris, this.targetPosition)
+    this.camera.up.copy(UP)
     this.camera.position.set(0, 5, 17)
     this.camera.lookAt(0, 0, -5)
+    if (fromSurface && id === 'relay') this.beginLaunch()
+  }
+
+  private resetLaunchEnvironment(): void {
+    this.launchElapsed = 0
+    this.launchIgnited = false
+    this.launchComplex.visible = false
+    this.earth.visible = true
+    this.earthOrbit.visible = true
+    this.backgroundOrbit.visible = true
+    this.starField.visible = true
+    ;(this.scene.background as THREE.Color).copy(this.spaceSky)
+  }
+
+  private beginLaunch(): void {
+    this.stage = 'launch'
+    this.launchComplex.visible = true
+    this.earth.visible = false
+    this.earthOrbit.visible = false
+    this.backgroundOrbit.visible = false
+    this.targetGroup.visible = false
+    this.starField.visible = false
+    ;(this.scene.background as THREE.Color).copy(this.daySky)
+    this.shipRoot.position.copy(launchTrajectory(0).position)
+    this.shipRoot.rotation.set(Math.PI / 2, 0, 0)
+    this.camera.position.set(24, 16, 30)
+    this.camera.lookAt(this.shipRoot.position)
+    this.engineGlow.scale.setScalar(0.06)
+  }
+
+  private stepLaunch(dt: number, intent: ControlIntent, interact: boolean): void {
+    if (!this.launchIgnited) {
+      if (!interact && intent.translate.y < 0.25 && !intent.boost) return
+      this.launchIgnited = true
+      this.audio.play('dash')
+    }
+    this.launchElapsed += Math.max(0, dt)
+    const path = launchTrajectory(this.launchElapsed)
+    if (dt > 0) this.velocity.copy(path.position).sub(this.shipRoot.position).divideScalar(dt)
+    this.shipRoot.position.copy(path.position)
+    this.shipRoot.rotation.set(path.pitch, 0, 0)
+    this.engineGlow.rotation.x = Math.PI / 2
+    this.engineGlow.position.z = 8.3
+    this.engineGlow.scale.setScalar(1.35)
+    ;(this.scene.background as THREE.Color).copy(this.daySky).lerp(this.spaceSky, path.sky)
+    this.starField.visible = path.sky > 0.65
+    this.launchComplex.visible = path.sky < 0.96
+    if (path.complete) {
+      this.start(this.missionId)
+      this.velocity.set(0, 0, -4)
+      this.hooks.message('message.orbitReached')
+    }
   }
 
   pause(): void { if (this.mode === 'playing') this.mode = 'paused' }
@@ -204,6 +268,9 @@ export class Game {
     this.input.takeLook()
   }
   toTitle(): void {
+    this.resetLaunchEnvironment()
+    this.targetGroup.visible = true
+    this.camera.up.copy(UP)
     this.mode = 'title'
     this.stage = 'approach'
     this.clearDebris()
@@ -225,6 +292,10 @@ export class Game {
     this.interactRequested = false
     if (this.mode !== 'playing') return
     const intent = this.input.intent(dt)
+    if (this.stage === 'launch') {
+      this.stepLaunch(dt, intent, interact)
+      return
+    }
     if (this.stage === 'eva') {
       this.stepEVA(dt, intent, interact)
       return
@@ -238,15 +309,22 @@ export class Game {
     this.applyFlightFov()
     this.earth.rotation.y += dt * 0.0016
     this.starField.rotation.y = Math.sin(this.time * 0.015) * 0.02
-    this.engineGlow.visible = this.mode === 'playing' && this.stage === 'approach' && this.engineGlow.scale.x > 0.08
+    this.engineGlow.visible = this.mode === 'playing' && (this.stage === 'approach' || (this.stage === 'launch' && this.launchIgnited)) && this.engineGlow.scale.x > 0.08
     this.station.rotation.y = Math.sin(this.time * 0.13) * 0.035
     this.evaRoot.rotation.y = Math.sin(this.time * 0.45) * 0.025
     this.updateTether()
     if (this.mode === 'title') {
+      this.camera.up.copy(UP)
       const orbit = this.time * (this.reducedMotion ? 0.006 : 0.035)
       this.camera.position.set(Math.sin(orbit) * 36, 19 + Math.sin(orbit * 0.65) * 2, 32 + Math.cos(orbit) * 36)
       this.camera.lookAt(10, -4, -44)
+    } else if (this.stage === 'launch') {
+      this.camera.up.copy(UP)
+      this.cameraDesired.copy(this.shipRoot.position).add(new THREE.Vector3(24, 8, 30))
+      this.camera.position.lerp(this.cameraDesired, 1 - Math.exp(-4 * dt))
+      this.camera.lookAt(this.shipRoot.position)
     } else if (this.stage === 'eva' && this.mode !== 'ended') {
+      this.camera.up.copy(UP)
       const forward = new THREE.Vector3(Math.sin(this.evaYaw), 0, -Math.cos(this.evaYaw))
       this.cameraDesired.copy(this.avatarRoot.position).addScaledVector(forward, 8).add(new THREE.Vector3(0, 3.8, 0))
       this.camera.position.lerp(this.cameraDesired, 1 - Math.exp(-4.2 * dt))
@@ -254,7 +332,9 @@ export class Game {
       this.camera.lookAt(this.cameraTarget)
     } else {
       const forward = tempForward.copy(FORWARD).applyQuaternion(this.shipRoot.quaternion)
-      this.cameraDesired.copy(this.shipRoot.position).add(new THREE.Vector3(0, 4.8, 0)).addScaledVector(forward, -17)
+      const shipUp = new THREE.Vector3(0, 1, 0).applyQuaternion(this.shipRoot.quaternion)
+      this.camera.up.copy(Math.abs(forward.y) > 0.94 ? shipUp : UP)
+      this.cameraDesired.copy(this.shipRoot.position).addScaledVector(shipUp, 4.8).addScaledVector(forward, -19)
       this.camera.position.lerp(this.cameraDesired, 1 - Math.exp(-3.4 * dt))
       this.cameraTarget.copy(this.shipRoot.position).addScaledVector(forward, 6)
       this.camera.lookAt(this.cameraTarget)
@@ -271,9 +351,9 @@ export class Game {
     const closingSpeed = dockDistance > 1e-3 ? this.velocity.dot(tempToTarget.copy(this.targetPosition).sub(this.shipRoot.position).divideScalar(dockDistance)) : 0
     const brakingDistance = CONFIG.flight.braking > 0 ? speed * speed / (2 * CONFIG.flight.braking) : 0
     const serviceDistance = this.avatarRoot.position.distanceTo(this.servicePosition)
-    const objectiveKey = this.stage === 'eva' ? def.objectiveKeys.repair! : this.stage === 'docked' ? def.objectiveKeys.eva ?? def.objectiveKeys.dock : def.objectiveKeys.approach
-    const actionKey = this.stage === 'eva' ? def.repairActionKey : this.stage === 'docked' ? 'action.beginEva' : 'action.dock'
-    const statusKey = this.stage === 'eva'
+    const objectiveKey = this.stage === 'launch' ? (this.launchIgnited ? 'objective.launch.ascent' : 'objective.launch.ignite') : this.stage === 'eva' ? def.objectiveKeys.repair! : this.stage === 'docked' ? def.objectiveKeys.eva ?? def.objectiveKeys.dock : def.objectiveKeys.approach
+    const actionKey = this.stage === 'launch' ? 'action.ignite' : this.stage === 'eva' ? def.repairActionKey : this.stage === 'docked' ? 'action.beginEva' : 'action.dock'
+    const statusKey = this.stage === 'launch' ? (this.launchIgnited ? 'status.ascent' : 'status.padReady') : this.stage === 'eva'
       ? (this.oxygen <= CONFIG.eva.oxygenSeconds * 0.2 ? 'status.oxygenLow' : this.avatarRoot.position.distanceTo(this.tetherAnchor) > CONFIG.eva.tetherLength * 0.82 ? 'status.tether' : 'status.eva')
       : this.stage === 'docked' ? 'status.docked'
       : this.stage === 'approach' && this.debrisRocks.length > 0 && this.nearestDebrisDistance() < 18 ? 'status.debris'
@@ -291,6 +371,7 @@ export class Game {
       tether: this.avatarRoot.position.distanceTo(this.tetherAnchor), tetherLimit: CONFIG.eva.tetherLength,
       serviceDistance, canService: canServiceRelay(serviceDistance, CONFIG.eva.repairRadius), statusKey,
       hull: this.hull, hazard: this.debrisRocks.length > 0,
+      launchAltitudeKm: this.stage === 'launch' ? launchTrajectory(this.launchElapsed).altitudeKm : 0, launchIgnited: this.launchIgnited,
     }
   }
 
@@ -311,13 +392,17 @@ export class Game {
       if (interact && MISSION_DEFINITIONS[this.missionId].requiresEva) this.beginEVA()
       return
     }
-    const rotation = this.shipRoot.rotation
-    rotation.order = 'YXZ'
-    rotation.y -= intent.look.x
-    rotation.x = THREE.MathUtils.clamp(rotation.x - intent.look.y, -1.25, 1.25)
-    rotation.z += intent.roll * CONFIG.flight.rollSpeed * dt
-    const rollDamp = intent.brake ? 8 : 0.12
-    rotation.z *= Math.exp(-CONFIG.flight.angularDamping * dt * rollDamp)
+    // Pitch, yaw and roll are relative to the spacecraft, not global Euler axes.
+    this.shipRoot.rotateY(-intent.look.x)
+    this.shipRoot.rotateX(-intent.look.y)
+    this.shipRoot.rotateZ(intent.roll * CONFIG.flight.rollSpeed * dt)
+    if (intent.brake) {
+      const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(this.shipRoot.quaternion)
+      if (Math.abs(nose.y) < 0.98) {
+        const level = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(this.shipRoot.position, this.shipRoot.position.clone().add(nose), UP))
+        this.shipRoot.quaternion.slerp(level, 1 - Math.exp(-CONFIG.flight.angularDamping * 3 * dt))
+      }
+    }
 
     const boost = intent.boost
     const throttle = intent.translate.y
@@ -337,7 +422,7 @@ export class Game {
     const thrustScale = boost ? CONFIG.flight.boostMultiplier : 1
     tempAccel.addScaledVector(forward, intent.translate.y * CONFIG.flight.acceleration * thrustScale)
     tempAccel.addScaledVector(right, intent.translate.x * CONFIG.flight.strafeAcceleration)
-    tempAccel.addScaledVector(UP, intent.translate.z * CONFIG.flight.verticalAcceleration)
+    tempAccel.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.shipRoot.quaternion), intent.translate.z * CONFIG.flight.verticalAcceleration)
     this.velocity.addScaledVector(tempAccel, dt)
     if (intent.brake) {
       const speed = this.velocity.length()
@@ -427,7 +512,8 @@ export class Game {
     this.stage = 'docked'
     this.shipRoot.position.copy(this.targetPosition).add(new THREE.Vector3(0, 1.5, 12))
     this.velocity.set(0, 0, 0)
-    this.shipRoot.lookAt(this.targetPosition)
+    // Object3D.lookAt points +Z at the target; our nose is -Z.
+    this.shipRoot.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(this.shipRoot.position, this.targetPosition, UP))
     this.audio.play('pickup')
     if (!MISSION_DEFINITIONS[this.missionId].requiresEva) this.completeMission()
     else this.hooks.message(MISSION_DEFINITIONS[this.missionId].dockedMessageKey)
