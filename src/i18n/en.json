@@ -223,5 +223,12 @@
   "touch.mode.precision": "PRECISION",
   "touch.mode.pulse": "PULSE",
   "touch.mode.both": "PRECISION · PULSE",
-  "flight.touchControls": "LEFT STICK MOVES YOU · RIGHT STICK TURNS YOU"
+  "flight.touchControls": "LEFT STICK MOVES YOU · RIGHT STICK TURNS YOU",
+  "hud.closingSpeed": "CLOSING RATE",
+  "hud.alignment": "NOSE ERROR",
+  "hud.brakingDistance": "STOP DIST.",
+  "status.captureReady": "DOCKING READY",
+  "status.brakeNow": "BRAKE NOW",
+  "status.docked": "DOCKED — SECURE",
+  "status.oxygenLow": "LOW SUIT OXYGEN"
 }

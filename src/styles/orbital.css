@@ -315,3 +315,10 @@ body.has-touch .context-action b { display: none; }
   .data-row { margin-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* SpaceGPT approach telemetry and safety alerts */
+.approach-data { margin-top: 12px; border-top: 1px solid var(--line); }
+.approach-data .data-row { margin-top: 6px; }
+.approach-data .data-row b { font-size: 12px; }
+.flight-speed.is-unsafe, .eva-data.is-critical .oxygen-value { color: #f09a8c; }
+.eva-data.is-critical .oxygen-fill { background: #f09a8c; }

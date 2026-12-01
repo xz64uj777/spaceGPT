@@ -22,6 +22,10 @@ export type HudSnapshot = {
   statusKey: string
   hull: number
   hazard: boolean
+  closingSpeed: number
+  alignmentDegrees: number
+  brakingDistance: number
+  dockSpeedLimit: number
 }
 
 type UiActions = {
@@ -167,6 +171,12 @@ export class OrbitalUi {
     this.q<HTMLElement>('.flight-status').textContent = this.i18n.t(data.statusKey)
     this.q<HTMLElement>('.flight-stage').textContent = this.i18n.t(`stage.${data.stage}`)
     const eva = data.stage === 'eva'
+    this.q<HTMLElement>('.approach-data').classList.toggle('is-hidden', data.stage !== 'approach' || data.dockDistance > 80)
+    this.q<HTMLElement>('.closing-speed').textContent = `${data.closingSpeed > 0.05 ? '+' : ''}${data.closingSpeed.toFixed(1)} m/s`
+    this.q<HTMLElement>('.alignment-value').textContent = `${data.alignmentDegrees.toFixed(0)}°`
+    this.q<HTMLElement>('.braking-distance').textContent = `${data.brakingDistance.toFixed(1)} m`
+    this.q<HTMLElement>('.flight-speed').classList.toggle('is-unsafe', data.stage === 'approach' && data.dockDistance <= 80 && data.speed > data.dockSpeedLimit)
+    this.q<HTMLElement>('.eva-data').classList.toggle('is-critical', eva && data.oxygen <= 20)
     this.q<HTMLElement>('.flight-data').classList.toggle('is-hidden', eva)
     this.q<HTMLElement>('.eva-data').classList.toggle('is-hidden', !eva)
     this.q<HTMLElement>('.oxygen-fill').style.width = `${Math.max(0, Math.min(100, data.oxygen))}%`
@@ -426,6 +436,7 @@ export class OrbitalUi {
       <div class="objective-strip"><small>ACTIVE OBJECTIVE</small><strong class="objective-title"></strong></div>
       <button class="pause-button" data-action="pause" data-i18n-label="flight.pauseLabel"><span>Ⅱ</span><small>ESC</small></button></header>
     <div class="flight-left"><div class="readout-label">DESTINATION</div><strong class="flight-destination"></strong><div class="flight-data"><div class="data-row"><span>RANGE</span><b><i class="flight-range">—</i> <small>KM</small></b></div><div class="data-row"><span>RELATIVE SPEED</span><b><i class="flight-speed">0</i> <small>M/S</small></b></div><div class="data-row status-row"><span>FLIGHT STATUS</span><b class="flight-status">NOMINAL</b></div></div>
+      <div class="approach-data is-hidden"><div class="data-row"><span data-i18n="hud.closingSpeed">CLOSING RATE</span><b class="closing-speed">0 m/s</b></div><div class="data-row"><span data-i18n="hud.alignment">NOSE ERROR</span><b class="alignment-value">0°</b></div><div class="data-row"><span data-i18n="hud.brakingDistance">STOP DIST.</span><b class="braking-distance">0 m</b></div></div>
       <div class="hull-data is-hidden"><div class="data-row"><span>HULL INTEGRITY</span><b class="hull-value">100%</b></div><div class="meter hull-meter"><i class="hull-fill"></i></div></div>
       <div class="eva-data is-hidden"><div class="data-row"><span>SUIT O₂</span><b class="oxygen-value">100%</b></div><div class="meter"><i class="oxygen-fill"></i></div><div class="data-row tether-row"><span>SAFETY TETHER</span><b class="tether-value">0 / 28 m</b></div><div class="meter tether-meter"><i class="tether-fill"></i></div><div class="data-row"><span>SERVICE PANEL</span><b class="service-range">— m</b></div></div>
     </div>

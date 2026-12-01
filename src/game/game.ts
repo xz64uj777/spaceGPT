@@ -21,6 +21,7 @@ type HudData = {
   canDock: boolean; dockDistance: number; oxygen: number; tether: number; tetherLimit: number
   serviceDistance: number; canService: boolean; statusKey: string
   hull: number; hazard: boolean
+  closingSpeed: number; alignmentDegrees: number; brakingDistance: number; dockSpeedLimit: number
 }
 
 const UP = new THREE.Vector3(0, 1, 0)
@@ -265,20 +266,28 @@ export class Game {
     const def = MISSION_DEFINITIONS[this.missionId]
     const dockDistance = this.shipRoot.position.distanceTo(this.targetPosition)
     const speed = this.velocity.length()
-    const dock = dockingReadiness(dockDistance, speed, this.dockAlignment(), CONFIG.flight.dockRadius, CONFIG.flight.dockMaxSpeed, CONFIG.flight.dockMaxAngle)
+    const alignment = this.dockAlignment()
+    const dock = dockingReadiness(dockDistance, speed, alignment, CONFIG.flight.dockRadius, CONFIG.flight.dockMaxSpeed, CONFIG.flight.dockMaxAngle)
+    const closingSpeed = dockDistance > 1e-3 ? this.velocity.dot(tempToTarget.copy(this.targetPosition).sub(this.shipRoot.position).divideScalar(dockDistance)) : 0
+    const brakingDistance = CONFIG.flight.braking > 0 ? speed * speed / (2 * CONFIG.flight.braking) : 0
     const serviceDistance = this.avatarRoot.position.distanceTo(this.servicePosition)
     const objectiveKey = this.stage === 'eva' ? def.objectiveKeys.repair! : this.stage === 'docked' ? def.objectiveKeys.eva ?? def.objectiveKeys.dock : def.objectiveKeys.approach
     const actionKey = this.stage === 'eva' ? def.repairActionKey : this.stage === 'docked' ? 'action.beginEva' : 'action.dock'
     const statusKey = this.stage === 'eva'
-      ? (this.avatarRoot.position.distanceTo(this.tetherAnchor) > CONFIG.eva.tetherLength * 0.82 ? 'status.tether' : 'status.eva')
+      ? (this.oxygen <= CONFIG.eva.oxygenSeconds * 0.2 ? 'status.oxygenLow' : this.avatarRoot.position.distanceTo(this.tetherAnchor) > CONFIG.eva.tetherLength * 0.82 ? 'status.tether' : 'status.eva')
+      : this.stage === 'docked' ? 'status.docked'
       : this.stage === 'approach' && this.debrisRocks.length > 0 && this.nearestDebrisDistance() < 18 ? 'status.debris'
+        : this.stage === 'approach' && dock.ready ? 'status.captureReady'
+        : this.stage === 'approach' && !dock.safeSpeed && (dock.inRange || (closingSpeed > 0 && brakingDistance >= Math.max(0, dockDistance - CONFIG.flight.dockRadius))) ? 'status.brakeNow'
         : this.stage === 'approach' && dock.inRange && dock.safeSpeed && !dock.aligned ? 'status.align'
         : this.input.held('brake') || this.input.move.y < -RETRO_THRESHOLD ? 'status.retro'
           : this.input.held('sprint') ? 'status.boost' : 'status.nominal'
     return {
       mission: this.missionId, stage: this.stage, speed: this.stage === 'eva' ? this.evaVelocity.length() : speed,
       distanceKm: scaledMissionRange(dockDistance, def.worldDistance, def.reportedRangeKm), objectiveKey, actionKey,
-      canDock: dock.ready, dockDistance, oxygen: Math.max(0, this.oxygen / CONFIG.eva.oxygenSeconds * 100),
+      canDock: this.stage === 'approach' && dock.ready, dockDistance, closingSpeed,
+      alignmentDegrees: THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(alignment, -1, 1))),
+      brakingDistance, dockSpeedLimit: CONFIG.flight.dockMaxSpeed, oxygen: Math.max(0, this.oxygen / CONFIG.eva.oxygenSeconds * 100),
       tether: this.avatarRoot.position.distanceTo(this.tetherAnchor), tetherLimit: CONFIG.eva.tetherLength,
       serviceDistance, canService: canServiceRelay(serviceDistance, CONFIG.eva.repairRadius), statusKey,
       hull: this.hull, hazard: this.debrisRocks.length > 0,

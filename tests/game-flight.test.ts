@@ -109,6 +109,25 @@ describe('Orbital mission simulation', () => {
     expect(game.stage).toBe('docked')
   })
 
+  it('reports approach closure, stopping distance, alignment and braking warnings', () => {
+    const { game } = buildGame()
+    game.start('relay')
+    game.shipRoot.position.copy(game.targetPosition).add(new THREE.Vector3(0, 0, 8))
+    game.velocity.set(0, 0, -10)
+    let hud = game.hud()
+    expect(hud.closingSpeed).toBeCloseTo(10)
+    expect(hud.brakingDistance).toBeCloseTo(100 / (2 * CONFIG.flight.braking))
+    expect(hud.alignmentDegrees).toBeCloseTo(0)
+    expect(hud.statusKey).toBe('status.brakeNow')
+    game.velocity.set(0, 0, 1)
+    hud = game.hud()
+    expect(hud.closingSpeed).toBeCloseTo(-1)
+    expect(hud.statusKey).toBe('status.captureReady')
+    game.shipRoot.rotation.set(0, Math.PI / 2, 0)
+    expect(game.hud().alignmentDegrees).toBeCloseTo(90)
+    expect(game.hud().statusKey).toBe('status.align')
+  })
+
   it('locks docked flight inputs while allowing EVA', () => {
     const { game, input, heldActions } = buildGame()
     game.start('relay')

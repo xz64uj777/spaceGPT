@@ -223,5 +223,12 @@
   "touch.mode.precision": "精细",
   "touch.mode.pulse": "脉冲",
   "touch.mode.both": "精细 · 脉冲",
-  "flight.touchControls": "左摇杆移动 · 右摇杆转向"
+  "flight.touchControls": "左摇杆移动 · 右摇杆转向",
+  "hud.closingSpeed": "接近速度",
+  "hud.alignment": "机头偏差",
+  "hud.brakingDistance": "制动距离",
+  "status.captureReady": "可以对接",
+  "status.brakeNow": "立即制动",
+  "status.docked": "对接已锁定",
+  "status.oxygenLow": "舱外服氧气不足"
 }
