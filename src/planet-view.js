@@ -9,6 +9,12 @@ export function planetPosition(p){
  const a=p.z/EARTH_RADIUS,r=1+p.y/EARTH_RADIUS
  return [r*Math.sin(a),r*Math.cos(a),0]
 }
+// Fit a spherical body inside the narrower viewport dimension with room around the limb.
+export function earthFitDistance(aspect,radius=1,fov=42){
+ const halfFov=Math.atan(Math.tan(fov*Math.PI/360)*Math.min(1,Math.max(.15,aspect)))
+ const fill=aspect>=1?.64:.80
+ return radius/Math.sin(Math.atan(Math.tan(halfFov)*fill))
+}
 function earthTexture(){
  const c=document.createElement('canvas');c.width=1024;c.height=512
  const g=c.getContext('2d')
@@ -29,7 +35,7 @@ function earthTexture(){
 }
 export function createPlanetView(){
  const scene=new THREE.Scene();scene.background=new THREE.Color('#030817')
- const camera=new THREE.PerspectiveCamera(42,1,.001,100)
+ const camera=new THREE.PerspectiveCamera(42,1,.0005,400)
  const earth=new THREE.Mesh(new THREE.SphereGeometry(1,96,64),new THREE.MeshStandardMaterial({map:earthTexture(),roughness:1}));earth.rotation.y=-Math.PI*.7;scene.add(earth)
  scene.add(new THREE.HemisphereLight('#c5e8ff','#12314d',1.7));const sun=new THREE.DirectionalLight('#fff4df',2.5);sun.position.set(-3,4,5);scene.add(sun)
  const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1+GOAL_ALTITUDE/EARTH_RADIUS,64,48),new THREE.MeshBasicMaterial({color:'#6dbdf4',transparent:true,opacity:.17,side:THREE.BackSide,depthWrite:false}));scene.add(atmosphere)
@@ -48,20 +54,23 @@ export function createPlanetView(){
  function render(renderer,s,orbit,showTrajectory,dt){
   const size=renderer.getSize(new THREE.Vector2());camera.aspect=size.x/Math.max(1,size.y);camera.updateProjectionMatrix()
   const p=vec(s);shuttle.position.copy(p)
-  // At low altitude, focus on the surface near the vehicle; zoom out to see the whole planet.
-  const focus=p.clone().multiplyScalar(.83)
-  const defaultOffset=new THREE.Vector3(.15,.12,Math.max(.48,Math.min(3.6,.48+s.y/EARTH_RADIUS*2)))
-  const o=orbitOffset(orbit,defaultOffset.x,defaultOffset.y,defaultOffset.z,.07,12)
-  camera.position.set(o.x,o.y,o.z).add(focus)
-  if(camera.position.length()<1.035)camera.position.setLength(1.035)
-  camera.lookAt(focus)
-  const pixelScale=Math.max(.35,Math.min(3,camera.position.distanceTo(p)*.7));shuttle.scale.setScalar(pixelScale);launch.scale.setScalar(pixelScale)
+  // Center on Earth, not the shuttle. Fit the whole globe on entry in either orientation.
+  const distance=earthFitDistance(camera.aspect,Math.max(1.02,p.length()))
+  const defaultOffset=new THREE.Vector3(.12,.42,1).normalize().multiplyScalar(distance)
+  const o=orbitOffset(orbit,defaultOffset.x,defaultOffset.y,defaultOffset.z,1.045,160)
+  camera.position.set(o.x,o.y,o.z)
+  camera.lookAt(0,0,0)
+  // Keep markers readable at planet scale without inflating the planet itself.
+  shuttle.scale.setScalar(Math.max(.2,camera.position.distanceTo(p)*.9))
+  launch.scale.setScalar(Math.max(.2,camera.position.distanceTo(launch.position)*.9))
+  const actualZoom=distance/camera.position.length()
   flown.visible=forecast.visible=altitudeLine.visible=showTrajectory
   if(showTrajectory){
    if(dirty||s.time-lastPrediction>=2){path(flown,[...history,{y:s.y,z:s.z}]);future=predictTrajectory(s);path(forecast,[{y:s.y,z:s.z},...future]);lastPrediction=s.time;dirty=false}
    altitudeLine.geometry.dispose();altitudeLine.geometry=new THREE.BufferGeometry().setFromPoints([p.clone().normalize(),p])
   }
   renderer.render(scene,camera)
+  return {zoom:actualZoom,distanceKm:(camera.position.length()-1)*EARTH_RADIUS/1000}
  }
  return {reset,record,render}
 }

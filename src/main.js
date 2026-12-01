@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { createShuttle, createPad } from './shuttle.js'
 import { initialState, step, ignite, flightPhase, BOOSTER_FUEL, TANK_FUEL, GOAL_ALTITUDE, mass } from './physics.js'
-import { guidanceText } from './flight-map.js'
+import { createFlightMap, guidanceText } from './flight-map.js'
 import { createPlanetView } from './planet-view.js'
 import { createStaging } from './staging.js'
 import { createOrbitState, orbitOffset, bindCameraGestures } from './camera-orbit.js'
@@ -29,11 +29,13 @@ for(let i=0;i<1700;i++){const a=i*2.39996323,b=Math.acos(1-2*(i+.5)/1700);starPo
 starsGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3))
 const stars=new THREE.Points(starsGeo,new THREE.PointsMaterial({color:0xe2ecff,size:110,transparent:true,opacity:0,depthWrite:false,fog:false}));scene.add(stars)
 const ship=createShuttle();scene.add(ship.stack)
-const staging=createStaging(scene,ship), planetView=createPlanetView()
-let trajectory=true, hudVisible=true
+const staging=createStaging(scene,ship), planetView=createPlanetView(), flightMap=createFlightMap($('earth-map'))
+let trajectory=true, hudVisible=true, lastMapDraw=0, lastPlanetReadout=0
 function setView(next){
  view=next;cameraGestures.reset()
  const earth=view===3
+ orbit.minZoom=earth?.06:.35;orbit.maxZoom=earth?12:6
+ $('earth-fit').hidden=!earth
  $('sim').classList.toggle('planet-mode',earth)
  $('camera').textContent=['CAM: TRACK','CAM: CHASE','CAM: SIDE','CAM: EARTH'][view]
  $('map-toggle').textContent=earth?'SHUTTLE':'EARTH'
@@ -42,7 +44,17 @@ function setView(next){
  $('map-legend').hidden=!earth
 }
 $('map-toggle').addEventListener('click',()=>setView(view===3?0:3))
-$('trajectory-toggle').addEventListener('click',()=>{trajectory=!trajectory;$('trajectory-toggle').textContent=trajectory?'PATH ON':'PATH OFF';$('trajectory-toggle').setAttribute('aria-pressed',String(trajectory))})
+function setTrajectory(next){
+ trajectory=next
+ for(const id of ['trajectory-toggle','diagram-trajectory']){const b=$(id);b.textContent=trajectory?'PATH ON':'PATH OFF';b.setAttribute('aria-pressed',String(trajectory))}
+ if(!$('map-panel').hidden)flightMap.draw(state,trajectory)
+}
+$('trajectory-toggle').addEventListener('click',()=>setTrajectory(!trajectory))
+$('diagram-trajectory').addEventListener('click',()=>setTrajectory(!trajectory))
+function setDiagram(open){$('map-panel').hidden=!open;$('diagram-toggle').setAttribute('aria-expanded',String(open));if(open)flightMap.draw(state,trajectory)}
+$('diagram-toggle').addEventListener('click',()=>setDiagram($('map-panel').hidden))
+$('map-close').addEventListener('click',()=>setDiagram(false))
+$('earth-fit').addEventListener('click',()=>cameraGestures.reset())
 $('hud-toggle').addEventListener('click',()=>{hudVisible=!hudVisible;$('sim').classList.toggle('clean-view',!hudVisible);$('hud-toggle').textContent=hudVisible?'HUD ON':'HUD OFF';$('hud-toggle').setAttribute('aria-pressed',String(hudVisible))})
 let state=initialState(), paused=false, warp=1, view=0, last=performance.now(), accumulator=0
 const held=new Set(), keymap={KeyW:'left',ArrowUp:'left',KeyS:'right',ArrowDown:'right',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'more',ShiftRight:'more',ControlLeft:'less',ControlRight:'less'}
@@ -52,7 +64,7 @@ let noticeUntil=0
 function notify(s){$('notice').textContent=s;$('notice').classList.add('visible');noticeUntil=performance.now()+3500}
 function toggleAuto(){if(state.ended||!state.tank)return;state.autopilot=!state.autopilot;held.clear();notify(state.autopilot?'AUTOPILOT ENGAGED — GUIDED ASCENT':'MANUAL CONTROL');hud()}
 function launch(){if(ignite(state)){notify('IGNITION CONFIRMED — HOLD VERTICAL UNTIL CLEAR');$('ignite').disabled=true}}
-function reset(){cameraGestures.reset();staging.reset();planetView.reset();state=initialState();paused=false;warp=1;accumulator=0;held.clear();$('throttle').value='100';$('pause').textContent='PAUSE';$('warp').textContent='1×';$('ignite').disabled=false;camera.position.set(83,55,104);syncVisual(0,true);hud()}
+function reset(){cameraGestures.reset();staging.reset();planetView.reset();flightMap.reset();state=initialState();paused=false;warp=1;accumulator=0;held.clear();$('throttle').value='100';$('pause').textContent='PAUSE';$('warp').textContent='1×';$('ignite').disabled=false;camera.position.set(83,55,104);syncVisual(0,true);hud()}
 function togglePause(){paused=!paused;$('pause').textContent=paused?'RESUME':'PAUSE';accumulator=0;held.clear()}
 function toggleCamera(){setView((view+1)%4)}
 $('auto').addEventListener('click',toggleAuto);$('ignite').addEventListener('click',launch);$('reset').addEventListener('click',reset);$('pause').addEventListener('click',togglePause);$('camera').addEventListener('click',toggleCamera)
@@ -122,6 +134,7 @@ function hud(){
   $('compact-guidance').textContent=guidanceText(state)
   $('compact-data').textContent=(state.y/1000).toFixed(1)+' km · '+Math.round(Math.hypot(state.vy,state.vz)).toLocaleString()+' m/s · '+Math.round(state.pitch*180/Math.PI)+'° pitch · '+Math.round(state.throttle*100)+'% thrust'
   $('map-distance').textContent=(state.z/1000).toFixed(1)+' km downrange · '+(state.y/1000).toFixed(1)+' km altitude'
+  $('diagram-distance').textContent=$('map-distance').textContent
   $('detail').textContent=state.ended?'Reset to attempt another flight.':state.reachedSpace?'Ascent objective complete. Continue flying or coast.':state.ignited?(state.y<180?'Maintain vertical attitude until clear of the tower.':state.autopilot?'Guidance is controlling pitch and throttle. Toggle AUTO to take over.':'Control pitch and throttle. Watch fuel and climb rate.'):'Set throttle and ignite. Take the shuttle above 100 km.'
 }
 function frame(now){
@@ -133,12 +146,17 @@ function frame(now){
       step(state,{pitch:axis('right','left'),throttle:axis('more','less')},1/60)
       if(hadBoosters&&!state.boosters)staging.separateBoosters(state)
       if(hadTank&&!state.tank)staging.separateTank(state)
-      planetView.record(state)
+      planetView.record(state);flightMap.record(state)
       if(state.stageEvent)notify(state.stageEvent)
       accumulator-=1/60
     }
   }
   syncVisual(dt);hud();if(now>noticeUntil)$('notice').classList.remove('visible')
-  if(view===3)planetView.render(renderer,state,orbit,trajectory,dt);else renderer.render(scene,camera);requestAnimationFrame(frame)
+  if(view===3){
+   const info=planetView.render(renderer,state,orbit,trajectory,dt)
+   if(now-lastPlanetReadout>150){$('earth-scale').textContent=info.zoom.toFixed(2)+'× · camera '+Math.round(info.distanceKm).toLocaleString()+' km above Earth';lastPlanetReadout=now}
+  }else renderer.render(scene,camera)
+  if(!$('map-panel').hidden&&now-lastMapDraw>200){flightMap.draw(state,trajectory);lastMapDraw=now}
+  requestAnimationFrame(frame)
 }
 setView(0);reset();requestAnimationFrame(frame)

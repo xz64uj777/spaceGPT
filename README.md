@@ -22,3 +22,5 @@ Build 03: Earth view opens a live schematic of the launch plane with flown and p
 Build 04: drag the 3D view to orbit the shuttle; pinch with two fingers or scroll the mouse wheel to zoom. Camera presets reset the orbit offset. Flight controls are unchanged.
 
 Build 05: Earth is a full-screen 3D camera mode with an independent planetary scene, optional trajectory, drag/pinch controls, and a minimal guidance strip. HUD ON/OFF toggles full flight instruments. Planet imagery and Earth-relative position are schematic; no orbital or other-body physics are implemented yet. Autopilot continues to display guidance.
+
+Build 06: restores the independent Earth/trajectory diagram (MAP) alongside Earth 3D. The Earth camera is centered on the globe and fits it to portrait or landscape screens, with a wider zoom range and FIT reset. Both views share the trajectory visibility setting. Planet and flight coordinates remain schematic.

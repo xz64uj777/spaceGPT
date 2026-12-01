@@ -2,7 +2,7 @@
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
 export function createOrbitState(){return {yaw:0,elevation:0,zoom:1}}
 export function dragOrbit(s,dx,dy){s.yaw=(s.yaw-dx*.007)%(2*Math.PI);s.elevation=clamp(s.elevation+dy*.007,-Math.PI/2,Math.PI/2)}
-export function zoomOrbit(s,ratio){if(Number.isFinite(ratio)&&ratio>0)s.zoom=clamp(s.zoom*ratio,.35,6)}
+export function zoomOrbit(s,ratio){if(Number.isFinite(ratio)&&ratio>0)s.zoom=clamp(s.zoom*ratio,s.minZoom??.35,s.maxZoom??6)}
 export function orbitOffset(s,x,y,z,minRadius=42,maxRadius=850){
  const radius=Math.hypot(x,y,z)||1
  const yaw=Math.atan2(x,z)+s.yaw
