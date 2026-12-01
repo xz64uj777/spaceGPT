@@ -16,3 +16,6 @@ pnpm build
 The GitHub Actions workflow runs tests, builds and publishes the main branch to Pages.
 
 Build 02: dedicated propellant gauges show remaining mass, low-fuel warnings, separation status and estimated main engine burn time. Autopilot uses a simplified altitude-based pitch program, not orbital insertion guidance.
+
+## Babylon engine preview (branch only)
+This branch ports the running scene to Babylon.js with npm-packaged Havok initialized for local rigid-body work. The existing deterministic ascent physics and controls are retained. The launch stack is still driven by the flight solver, not Havok; collision-driven staging and curved-Earth flight are follow-up work. WebGL is the default; append `?webgpu=1` to try WebGPU with fallback. Use `pnpm install --no-frozen-lockfile` once to generate the updated lockfile before promoting this branch. CI checks build and browser startup; main Pages deployment is unchanged.
