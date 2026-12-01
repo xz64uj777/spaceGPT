@@ -1,0 +1,101 @@
+import * as THREE from 'three'
+import { createShuttle, createPad } from './shuttle.js'
+import { initialState, step, ignite, flightPhase, BOOSTER_FUEL, TANK_FUEL, GOAL_ALTITUDE } from './physics.js'
+import './style.css'
+const $=id=>document.getElementById(id)
+const canvas=$('scene')
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false})
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75))
+renderer.outputColorSpace=THREE.SRGBColorSpace
+renderer.toneMapping=THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure=1.15
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(48,1,.4,900000)
+const day=new THREE.Color(0x7baed3), night=new THREE.Color(0x030817)
+scene.background=day.clone()
+scene.fog=new THREE.FogExp2(day,0.00012)
+scene.add(new THREE.HemisphereLight(0xe3f3ff,0x4b534c,2.2))
+const sun=new THREE.DirectionalLight(0xfff2d9,3.3);sun.position.set(120,240,180);scene.add(sun)
+const pad=createPad();scene.add(pad)
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(160000,160000),new THREE.MeshStandardMaterial({color:0x647f65,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-2.05;scene.add(ground)
+const road=new THREE.Mesh(new THREE.PlaneGeometry(12,2200),new THREE.MeshStandardMaterial({color:0x7a8183}));road.rotation.x=-Math.PI/2;road.position.set(0,-2,1120);scene.add(road)
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(100000,160000),new THREE.MeshStandardMaterial({color:0x286585,roughness:.58}));sea.rotation.x=-Math.PI/2;sea.position.set(61000,-1.98,0);scene.add(sea)
+const starsGeo=new THREE.BufferGeometry(), starPositions=[]
+for(let i=0;i<1700;i++){const a=i*2.39996323,b=Math.acos(1-2*(i+.5)/1700);starPositions.push(220000*Math.sin(b)*Math.cos(a),220000*Math.cos(b),220000*Math.sin(b)*Math.sin(a))}
+starsGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3))
+const stars=new THREE.Points(starsGeo,new THREE.PointsMaterial({color:0xe2ecff,size:110,transparent:true,opacity:0,depthWrite:false,fog:false}));scene.add(stars)
+const ship=createShuttle();scene.add(ship.stack)
+let state=initialState(), paused=false, warp=1, view=0, last=performance.now(), accumulator=0
+const held=new Set(), keymap={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'more',ShiftRight:'more',ControlLeft:'less',ControlRight:'less'}
+const axis=(pos,neg)=>Number(held.has(pos))-Number(held.has(neg))
+const up=new THREE.Vector3(0,1,0), direction=new THREE.Vector3(), target=new THREE.Vector3(), desired=new THREE.Vector3()
+let noticeUntil=0
+function notify(s){$('notice').textContent=s;$('notice').classList.add('visible');noticeUntil=performance.now()+3500}
+function launch(){if(ignite(state)){notify('IGNITION CONFIRMED — HOLD VERTICAL UNTIL CLEAR');$('ignite').disabled=true}}
+function reset(){state=initialState();paused=false;warp=1;accumulator=0;held.clear();$('throttle').value='100';$('pause').textContent='PAUSE';$('warp').textContent='1×';$('ignite').disabled=false;camera.position.set(83,55,104);syncVisual(0,true);hud()}
+function togglePause(){paused=!paused;$('pause').textContent=paused?'RESUME':'PAUSE';accumulator=0;held.clear()}
+function toggleCamera(){view=(view+1)%3;$('camera').textContent=['CAMERA: TRACK','CAMERA: CHASE','CAMERA: SIDE'][view]}
+$('ignite').addEventListener('click',launch);$('reset').addEventListener('click',reset);$('pause').addEventListener('click',togglePause);$('camera').addEventListener('click',toggleCamera)
+$('warp').addEventListener('click',()=>{warp=warp===1?4:warp===4?10:1;$('warp').textContent=warp+'×'})
+$('throttle').addEventListener('input',e=>{state.throttle=Number(e.target.value)/100})
+window.addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement)return;if(keymap[e.code]){e.preventDefault();held.add(keymap[e.code])}if(e.repeat)return;if(e.code==='Space'){e.preventDefault();launch()}if(e.code==='KeyC')toggleCamera();if(e.code==='Escape')togglePause()})
+window.addEventListener('keyup',e=>{if(keymap[e.code])held.delete(keymap[e.code])})
+window.addEventListener('blur',()=>held.clear())
+document.addEventListener('visibilitychange',()=>{if(document.hidden){held.clear();if(state.ignited&&!paused)togglePause()}})
+for(const button of document.querySelectorAll('[data-hold]')){
+  const action=button.dataset.hold
+  button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);held.add(action);button.classList.add('pressed')})
+  const release=()=>{held.delete(action);button.classList.remove('pressed')}
+  button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release)
+}
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.fov=camera.aspect<.8?58:48;camera.updateProjectionMatrix()}
+window.addEventListener('resize',resize);resize()
+function syncVisual(dt,snap=false){
+  const {x,y,z,pitch,heading}=state
+  ship.stack.position.set(x,y,z)
+  direction.set(Math.sin(pitch)*Math.sin(heading),Math.cos(pitch),Math.sin(pitch)*Math.cos(heading))
+  ship.stack.quaternion.setFromUnitVectors(up,direction)
+  ship.boosters.visible=state.boosters;ship.tank.visible=state.tank
+  ship.flames.visible=state.ignited&&!state.ended&&(state.boosters||(state.tank&&state.throttle>.01))
+  for(const f of ship.boosterFlames){f.visible=state.boosters;f.scale.y=.9+Math.random()*.25}
+  ship.mainFlame.visible=state.tank&&state.throttle>.01;ship.mainFlame.scale.y=state.throttle*(.8+Math.random()*.25)
+  const skyBlend=THREE.MathUtils.smoothstep(y,4000,65000)
+  scene.background.copy(day).lerp(night,skyBlend);scene.fog.color.copy(scene.background);scene.fog.density=.00012*(1-skyBlend)+.000001*skyBlend
+  stars.position.set(x,y,z);stars.material.opacity=skyBlend
+  const centerHeight=state.tank?22:18
+  target.copy(direction).multiplyScalar(centerHeight).add(ship.stack.position)
+  if(view===0)desired.copy(target).add(new THREE.Vector3(77,30,102))
+  else if(view===1)desired.copy(target).addScaledVector(direction,-82).add(new THREE.Vector3(31,15,38))
+  else desired.copy(target).add(new THREE.Vector3(123,18,15))
+  if(snap||camera.position.distanceTo(desired)>5000)camera.position.copy(desired);else camera.position.lerp(desired,1-Math.exp(-5*Math.max(0,dt)))
+  camera.up.copy(up);camera.lookAt(target)
+}
+function hud(){
+  $('phase').textContent=paused?'PAUSED':flightPhase(state)
+  $('altitude').textContent=(state.y/1000).toFixed(2)
+  $('vertical').textContent=Math.round(state.vy).toLocaleString()+' m/s'
+  $('horizontal').textContent=Math.round(Math.hypot(state.vx,state.vz)).toLocaleString()+' m/s'
+  $('met').textContent=String(Math.floor(state.time/60)).padStart(2,'0')+':'+String(Math.floor(state.time%60)).padStart(2,'0')
+  $('pitch').textContent=Math.round(state.pitch*180/Math.PI)+'°'
+  $('heading').textContent=String(Math.round(state.heading*180/Math.PI)%360).padStart(3,'0')+'°'
+  const fuel=state.tankFuel/TANK_FUEL*100,boost=state.boosterFuel/BOOSTER_FUEL*100
+  $('fuelPct').textContent=Math.ceil(fuel)+'%';$('fuelBar').style.width=fuel+'%'
+  $('boostPct').textContent=Math.ceil(boost)+'%';$('boostBar').style.width=boost+'%'
+  $('throttlePct').textContent=Math.round(state.throttle*100)+'%';$('throttle').value=String(Math.round(state.throttle*100))
+  $('goalBar').style.width=Math.min(100,state.y/GOAL_ALTITUDE*100)+'%'
+  $('objective').textContent=state.ended?(state.crashed?'Flight ended':'Touchdown'):state.reachedSpace?'SPACE REACHED':state.ignited?'Climb to 100 km':'Prepare for launch'
+  $('detail').textContent=state.ended?'Reset to attempt another flight.':state.reachedSpace?'Ascent objective complete. Continue flying or coast.':state.ignited?(state.y<180?'Maintain vertical attitude until clear of the tower.':'Control pitch and throttle. Watch fuel and climb rate.'):'Set throttle and ignite. Take the shuttle above 100 km.'
+}
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now
+  if(!paused&&!state.ended){
+    accumulator+=dt*warp
+    while(accumulator>=1/60){
+      step(state,{pitch:axis('down','up'),heading:axis('right','left'),throttle:axis('more','less')},1/60)
+      if(state.stageEvent)notify(state.stageEvent)
+      accumulator-=1/60
+    }
+  }
+  syncVisual(dt);hud();if(now>noticeUntil)$('notice').classList.remove('visible')
+  renderer.render(scene,camera);requestAnimationFrame(frame)
+}
+reset();requestAnimationFrame(frame)

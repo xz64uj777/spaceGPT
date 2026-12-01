@@ -1,17 +1,13 @@
 {
   "name": "spacegpt",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "pnpm github:build",
-    "preview": "vite preview --port 4173 --strictPort",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "smoke": "node scripts/smoke.mjs",
-    "manus:build-source": "tsc --noEmit && vite build && node scripts/check-size.mjs",
-    "github:build": "tsc --noEmit && vite build --mode github-pages && node scripts/check-size.mjs"
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
