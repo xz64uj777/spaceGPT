@@ -1,10 +1,12 @@
-import { EARTH_RADIUS, GOAL_ALTITUDE, step, guidance } from './physics.js'
+import { EARTH_RADIUS, GOAL_ALTITUDE, step, guidance, orbitalElements, TARGET_ORBIT } from './physics.js'
 
 export function predictTrajectory(state, seconds=120, interval=4) {
   if (!state.ignited || state.ended) return []
   const copy={...state}, points=[]
+  if(!state.tank&&!state.omsActive&&orbitalElements(state).stable&&seconds===120&&interval===4){seconds=Math.min(7200,orbitalElements(state).period);interval=30}
+  const tick=interval===30?1:1/60
   for(let t=0;t<seconds&&!copy.ended;t+=interval){
-    for(let i=0;i<Math.round(interval*60)&&!copy.ended;i++)step(copy,{},1/60)
+    for(let i=0;i<Math.round(interval/tick)&&!copy.ended;i++)step(copy,{},tick)
     points.push({y:copy.y,z:copy.z})
   }
   return points
@@ -14,17 +16,13 @@ export function earthPoint(point, radius, cx, cy, altitudeScale=1){
   return [cx+r*Math.sin(angle),cy-r*Math.cos(angle)]
 }
 export function guidanceText(s){
-  if(s.ended)return 'Flight ended. Reset for another launch.'
-  if(!s.ignited)return 'Set throttle to 100%, then ignite. Autopilot is optional.'
-  if(s.y<180)return (s.autopilot?'AUTO · ':'')+'Hold vertical until the tower is clear.'
-  if(!s.tank)return 'Main engines are off. Monitor altitude and coast.'
-  const mode=s.autopilot?'AUTO · ':''
-  if(s.vy<0&&!s.reachedSpace)return mode+'Descending: pitch toward vertical and increase throttle.'
-  if(s.throttle<.75)return mode+'Raise main engine throttle for powered ascent.'
-  const target=Math.min(62,Math.max(0,(s.y-180)/2400)), pitch=s.pitch*180/Math.PI
-  if(pitch>target+8)return mode+'Pitch left toward '+Math.round(target)+'° to maintain climb.'
-  if(pitch<target-8)return mode+'Pitch right toward '+Math.round(target)+'° to build forward speed.'
-  return mode+(s.reachedSpace?'Space reached. Monitor speed and fuel; altitude alone is not orbit.':(s.boosters?'Boosters firing. ':'Main engine ascent. ')+'Hold '+Math.round(target)+'° pitch · 100% throttle · monitor climb.')
+ if(s.ended)return 'Flight ended. Reset for another launch.'
+ if(!s.ignited)return 'Set throttle to 100%, then ignite. Autopilot is optional.'
+ if(s.y<180)return (s.autopilot?'AUTO · ':'')+'Hold vertical until the tower is clear.'
+ const o=orbitalElements(s)
+ if(!s.tank)return s.omsActive?'OMS armed: pitch +90° prograde to raise the orbit, −90° retrograde to lower it. Watch periapsis.':o.stable?'Orbit established. Main engines off. Coast or arm OMS for maneuvers.':'Suborbital coast. Arm OMS if fuel permits; periapsis is below safe altitude.'
+ const g=guidance(s),target=Math.round(g.target*180/Math.PI),throttle=Math.round(g.throttle*100)
+ return (s.autopilot?'AUTO · ':'')+(s.boosters?'Booster ascent':s.reachedSpace?'Orbital insertion':'Main engine ascent')+' · target '+target+'° pitch / '+throttle+'% throttle. '+(o.stable?'Adjust both apsides toward 400 km.':s.reachedSpace?'Build tangential speed and raise periapsis.':'Climb while building tangential speed.')
 }
 export function createFlightMap(canvas){
   const ctx=canvas.getContext('2d'), history=[{y:0,z:0}]
