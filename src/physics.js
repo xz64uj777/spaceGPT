@@ -35,7 +35,9 @@ export function step(s, input={}, dt=1/60) {
   s.throttle=auto ? auto.throttle : clamp(s.throttle+(input.throttle||0)*0.35*dt,0,1)
   const boost=s.boosters&&s.boosterFuel>0
   const main=s.tank&&s.tankFuel>0
-  const thrust=(boost?BOOST_THRUST:0)+(main?MAIN_THRUST*s.throttle:0)
+  const boostFraction=boost?Math.min(1,s.boosterFuel/(BOOST_BURN*dt)):0
+  const mainFraction=main&&s.throttle>0?Math.min(1,s.tankFuel/(MAIN_BURN*s.throttle*dt)):0
+  const thrust=BOOST_THRUST*boostFraction+MAIN_THRUST*s.throttle*mainFraction
   const accel=thrust/mass(s)
   const grav=G0*(EARTH_RADIUS/(EARTH_RADIUS+Math.max(0,s.y)))**2
   const speed=Math.hypot(s.vx,s.vy,s.vz)
@@ -47,7 +49,7 @@ export function step(s, input={}, dt=1/60) {
   s.x+=s.vx*dt; s.y+=s.vy*dt; s.z+=s.vz*dt
   if (boost) s.boosterFuel=Math.max(0,s.boosterFuel-BOOST_BURN*dt)
   if (main) s.tankFuel=Math.max(0,s.tankFuel-MAIN_BURN*s.throttle*dt)
-  if(s.boosters&&s.boosterFuel<=0){s.boosters=false;s.stageEvent='BOOSTER SEPARATION'}
+  if(s.boosters&&s.boosterFuel<=0){s.boosters=false;s.stageEvent='BOOSTERS JETTISONED'}
   if(s.tank&&s.tankFuel<=0&&!s.boosters){s.tank=false;s.autopilot=false;s.throttle=0;s.stageEvent='MAIN ENGINE CUTOFF / TANK SEPARATION'}
   s.time+=dt
   if(s.y>1)s.airborne=true

@@ -19,3 +19,5 @@ test('booster separation occurs and full-throttle vertical ascent reaches space'
 
 test('heading input cannot move shuttle out of the launch plane',()=>{const s=initialState();ignite(s);s.y=2000;step(s,{pitch:1,heading:1},1);assert.equal(s.vx,0);assert.ok(s.vz>0)})
 test('autopilot reaches space and permits manual takeover',()=>{const s=initialState();s.autopilot=true;ignite(s);for(let i=0;i<60*400&&!s.reachedSpace&&!s.ended;i++)step(s,{pitch:-1,throttle:-1},1/60);assert.ok(s.reachedSpace);assert.ok(s.pitch>0);assert.equal(s.vx,0);assert.equal(s.throttle,1);s.autopilot=false;const p=s.pitch;step(s,{pitch:-1},1);assert.ok(s.pitch<p)})
+
+test('empty boosters jettison immediately and only once',()=>{const s=initialState();ignite(s);s.boosterFuel=1;s.y=10000;step(s,{},1/60);assert.equal(s.boosters,false);assert.equal(s.boosterFuel,0);assert.equal(s.stageEvent,'BOOSTERS JETTISONED');step(s,{},1/60);assert.equal(s.stageEvent,null)})

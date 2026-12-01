@@ -9,3 +9,19 @@
 @media(max-width:700px){.propellant{right:8px;top:215px;width:133px;padding:8px}.propellant .bar{height:9px}.propellant .fuel b{font-size:12px}.propellant .fuel small{font-size:9px}.pitch-pad button{min-width:44px}.propellant .stat span{font-size:7px}}
 @media(max-height:540px) and (orientation:landscape){.objective{top:58px;width:175px}.propellant{top:155px;right:8px;width:175px;padding:8px}.propellant .fuel{margin-top:5px}.propellant .bar{height:8px}.propellant .fuel small{font-size:9px}.propellant .fuel b{font-size:12px}.propellant .stat{margin-top:4px}.propellant .stat span{font-size:8px}}
 @media(max-height:370px) and (orientation:landscape){.propellant{top:134px}.propellant .fuel small{display:none}.propellant .stat{margin-top:4px}.objective p{display:none}.objective strong{font-size:13px}}
+
+/* Build 03: on-demand flight map, independent of 3D renderer. */
+#map-toggle{position:absolute;left:22px;bottom:24px;z-index:4;border-color:#8bd8ee}
+#map-panel{position:absolute;left:50%;top:76px;transform:translateX(-50%);width:min(480px,calc(100% - 28px));padding:12px;border:1px solid #6e9ab8;border-radius:12px;background:#071827f5;z-index:5;box-shadow:0 10px 40px #0007}
+#map-panel[hidden]{display:none}
+.map-header{display:flex;align-items:center;gap:6px}.map-header strong{font-size:11px;letter-spacing:.5px;margin-right:auto}
+.map-header button{font-size:9px;padding:5px 8px;min-height:44px}.map-header #map-close{font-size:20px;min-width:44px}
+#earth-map{height:188px;width:100%;margin-top:5px;touch-action:auto}
+#map-distance{font-size:12px;font-weight:700;color:#c4e9ff}.map-key,.map-note{font-size:10px;color:#a8c7da;margin-top:4px}
+#trajectory-toggle[aria-pressed=true]{background:#174e42;color:#baffdc;border-color:#80e2b1}
+.next-label{font-size:9px;letter-spacing:.6px;color:#91d8ee;margin-top:9px}.objective #next-guidance{margin:4px 0 0;font-size:11px;color:#e1f4ff}
+.objective{top:85px}.propellant{top:335px}
+@media(min-width:701px) and (min-height:541px){#map-panel{left:22px;top:auto;bottom:76px;transform:none;width:min(420px,calc(100% - 44px))}}
+@media(max-width:700px){#map-toggle{left:8px;bottom:auto;top:64px;transform:translateY(-1px);font-size:9px;min-height:44px;z-index:4}.telemetry{top:112px}.objective{top:63px}.propellant{top:263px}.objective #next-guidance{font-size:9px}#earth-map{height:165px}#map-panel{top:62px}}
+@media(max-height:540px) and (orientation:landscape){#map-toggle{left:8px;bottom:8px;top:auto;transform:none}.telemetry{top:58px}.objective{top:58px}.objective #detail{display:none}.objective #next-guidance{font-size:9px;display:block}.propellant{top:179px}.map-note{display:none}#map-panel{top:45px;width:370px;padding:8px}#earth-map{height:145px}}
+@media(max-height:370px) and (orientation:landscape){.propellant{top:153px}#earth-map{height:110px}.map-key{font-size:9px}}

@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { createShuttle, createPad } from './shuttle.js'
 import { initialState, step, ignite, flightPhase, BOOSTER_FUEL, TANK_FUEL, GOAL_ALTITUDE, mass } from './physics.js'
+import { createFlightMap, guidanceText } from './flight-map.js'
+import { createStaging } from './staging.js'
 import './style.css'
 const $=id=>document.getElementById(id)
 const canvas=$('scene')
@@ -24,15 +26,20 @@ for(let i=0;i<1700;i++){const a=i*2.39996323,b=Math.acos(1-2*(i+.5)/1700);starPo
 starsGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3))
 const stars=new THREE.Points(starsGeo,new THREE.PointsMaterial({color:0xe2ecff,size:110,transparent:true,opacity:0,depthWrite:false,fog:false}));scene.add(stars)
 const ship=createShuttle();scene.add(ship.stack)
+const staging=createStaging(scene,ship), flightMap=createFlightMap($('earth-map'))
+let trajectory=true, lastMapDraw=0
+$('map-toggle').addEventListener('click',()=>{const open=$('map-panel').hidden;$('map-panel').hidden=!open;$('map-toggle').setAttribute('aria-expanded',String(open));if(open)flightMap.draw(state,trajectory)})
+$('trajectory-toggle').addEventListener('click',()=>{trajectory=!trajectory;$('trajectory-toggle').textContent=trajectory?'TRAJECTORY ON':'TRAJECTORY OFF';$('trajectory-toggle').setAttribute('aria-pressed',String(trajectory));flightMap.draw(state,trajectory)})
+$('map-close').addEventListener('click',()=>{$('map-panel').hidden=true;$('map-toggle').setAttribute('aria-expanded','false')})
 let state=initialState(), paused=false, warp=1, view=0, last=performance.now(), accumulator=0
 const held=new Set(), keymap={KeyW:'left',ArrowUp:'left',KeyS:'right',ArrowDown:'right',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'more',ShiftRight:'more',ControlLeft:'less',ControlRight:'less'}
 const axis=(pos,neg)=>Number(held.has(pos))-Number(held.has(neg))
-const up=new THREE.Vector3(0,1,0), direction=new THREE.Vector3(), target=new THREE.Vector3(), desired=new THREE.Vector3()
+const up=new THREE.Vector3(0,1,0), direction=new THREE.Vector3(), target=new THREE.Vector3(), desired=new THREE.Vector3(), lastShipPosition=new THREE.Vector3(), cameraDelta=new THREE.Vector3()
 let noticeUntil=0
 function notify(s){$('notice').textContent=s;$('notice').classList.add('visible');noticeUntil=performance.now()+3500}
 function toggleAuto(){if(state.ended||!state.tank)return;state.autopilot=!state.autopilot;held.clear();notify(state.autopilot?'AUTOPILOT ENGAGED — GUIDED ASCENT':'MANUAL CONTROL');hud()}
 function launch(){if(ignite(state)){notify('IGNITION CONFIRMED — HOLD VERTICAL UNTIL CLEAR');$('ignite').disabled=true}}
-function reset(){state=initialState();paused=false;warp=1;accumulator=0;held.clear();$('throttle').value='100';$('pause').textContent='PAUSE';$('warp').textContent='1×';$('ignite').disabled=false;camera.position.set(83,55,104);syncVisual(0,true);hud()}
+function reset(){staging.reset();flightMap.reset();state=initialState();paused=false;warp=1;accumulator=0;held.clear();$('throttle').value='100';$('pause').textContent='PAUSE';$('warp').textContent='1×';$('ignite').disabled=false;camera.position.set(83,55,104);syncVisual(0,true);hud()}
 function togglePause(){paused=!paused;$('pause').textContent=paused?'RESUME':'PAUSE';accumulator=0;held.clear()}
 function toggleCamera(){view=(view+1)%3;$('camera').textContent=['CAMERA: TRACK','CAMERA: CHASE','CAMERA: SIDE'][view]}
 $('auto').addEventListener('click',toggleAuto);$('ignite').addEventListener('click',launch);$('reset').addEventListener('click',reset);$('pause').addEventListener('click',togglePause);$('camera').addEventListener('click',toggleCamera)
@@ -53,6 +60,9 @@ window.addEventListener('resize',resize);resize()
 function syncVisual(dt,snap=false){
   const {x,y,z,pitch}=state
   ship.stack.position.set(x,y,z)
+  if(!snap)camera.position.add(cameraDelta.copy(ship.stack.position).sub(lastShipPosition))
+  lastShipPosition.copy(ship.stack.position)
+  staging.update(state)
   direction.set(0,Math.cos(pitch),Math.sin(pitch))
   ship.stack.quaternion.setFromUnitVectors(up,direction)
   ship.boosters.visible=state.boosters;ship.tank.visible=state.tank
@@ -83,7 +93,7 @@ function hud(){
   $('mass').textContent=Math.round(mass(state)/1000).toLocaleString()+' t'
   const fuel=state.tankFuel/TANK_FUEL*100,boost=state.boosterFuel/BOOSTER_FUEL*100
   $('fuelPct').textContent=Math.ceil(fuel)+'%';$('fuelBar').style.width=fuel+'%'
-  $('boostPct').textContent=Math.ceil(boost)+'%';$('boostBar').style.width=boost+'%'
+  $('boostPct').textContent=state.boosters?(boost<1&&boost>0?'<1%':Math.ceil(boost)+'%'):'JETTISONED';$('boostBar').style.width=boost+'%'
   $('fuelMass').textContent=state.tank?Math.round(state.tankFuel/1000).toLocaleString()+' t remaining':'TANK SEPARATED'
   $('boostMass').textContent=state.boosters?Math.round(state.boosterFuel/1000).toLocaleString()+' t remaining':'BOOSTERS SEPARATED'
   for(const [id,pct] of [['fuelBar',fuel],['boostBar',boost]])$(id).style.background=pct<=15?'#ff756d':pct<=35?'#ffc66d':''
@@ -91,6 +101,8 @@ function hud(){
   $('throttlePct').textContent=Math.round(state.throttle*100)+'%';$('throttle').value=String(Math.round(state.throttle*100))
   $('goalBar').style.width=Math.min(100,state.y/GOAL_ALTITUDE*100)+'%'
   $('objective').textContent=state.ended?(state.crashed?'Flight ended':'Touchdown'):state.reachedSpace?'SPACE REACHED':state.ignited?'Climb to 100 km':'Prepare for launch'
+  $('next-guidance').textContent=guidanceText(state)
+  $('map-distance').textContent=(state.z/1000).toFixed(1)+' km downrange · '+(state.y/1000).toFixed(1)+' km altitude'
   $('detail').textContent=state.ended?'Reset to attempt another flight.':state.reachedSpace?'Ascent objective complete. Continue flying or coast.':state.ignited?(state.y<180?'Maintain vertical attitude until clear of the tower.':state.autopilot?'Guidance is controlling pitch and throttle. Toggle AUTO to take over.':'Control pitch and throttle. Watch fuel and climb rate.'):'Set throttle and ignite. Take the shuttle above 100 km.'
 }
 function frame(now){
@@ -98,12 +110,16 @@ function frame(now){
   if(!paused&&!state.ended){
     accumulator+=dt*warp
     while(accumulator>=1/60){
+      const hadBoosters=state.boosters,hadTank=state.tank
       step(state,{pitch:axis('right','left'),throttle:axis('more','less')},1/60)
+      if(hadBoosters&&!state.boosters)staging.separateBoosters(state)
+      if(hadTank&&!state.tank)staging.separateTank(state)
+      flightMap.record(state)
       if(state.stageEvent)notify(state.stageEvent)
       accumulator-=1/60
     }
   }
-  syncVisual(dt);hud();if(now>noticeUntil)$('notice').classList.remove('visible')
+  syncVisual(dt);hud();if(!$('map-panel').hidden&&now-lastMapDraw>200){flightMap.draw(state,trajectory);lastMapDraw=now}if(now>noticeUntil)$('notice').classList.remove('visible')
   renderer.render(scene,camera);requestAnimationFrame(frame)
 }
 reset();requestAnimationFrame(frame)
