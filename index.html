@@ -4,7 +4,7 @@
 <body>
 <main id="sim">
   <canvas id="scene" aria-label="3D space shuttle launch simulation"></canvas>
-  <header><div class="brand"><span class="mark">SG</span><div><strong>SPACEGPT</strong><small>SHUTTLE SIMULATOR / 01</small></div></div><div class="phase"><i></i><span id="phase">PRELAUNCH</span></div><button id="camera" aria-label="Switch camera">CAMERA: TRACK</button></header>
+  <header><div class="brand"><span class="mark">SG</span><div><strong>SPACEGPT</strong><small>SHUTTLE SIMULATOR / 02</small></div></div><div class="phase"><i></i><span id="phase">PRELAUNCH</span></div><button id="camera" aria-label="Switch camera">CAMERA: TRACK</button></header>
   <section class="telemetry" aria-label="Flight instruments">
     <div class="eyebrow">FLIGHT TELEMETRY</div>
     <div class="primary"><small>ALTITUDE</small><strong id="altitude">0.00</strong><span>KM</span></div>
@@ -12,17 +12,19 @@
     <div class="stat"><span>GROUND SPEED</span><b id="horizontal">0 m/s</b></div>
     <div class="stat"><span>MISSION TIME</span><b id="met">00:00</b></div>
     <div class="stat"><span>PITCH FROM VERTICAL</span><b id="pitch">0°</b></div>
-    <div class="stat"><span>HEADING</span><b id="heading">000°</b></div>
-    <div class="fuel"><span>EXTERNAL TANK</span><b id="fuelPct">100%</b><div class="bar"><i id="fuelBar"></i></div></div>
-    <div class="fuel"><span>SOLID BOOSTERS</span><b id="boostPct">100%</b><div class="bar"><i id="boostBar"></i></div></div>
+    <div class="stat"><span>STACK MASS</span><b id="mass">2,004 t</b></div>
+  </section>
+  <section class="propellant" aria-label="Propellant instruments"><div class="eyebrow">PROPELLANT</div>
+    <div class="fuel"><span>EXTERNAL TANK</span><b id="fuelPct">100%</b><div class="bar"><i id="fuelBar"></i></div><small id="fuelMass">720 t remaining</small></div>
+    <div class="fuel"><span>SOLID BOOSTERS</span><b id="boostPct">100%</b><div class="bar"><i id="boostBar"></i></div><small id="boostMass">1,000 t remaining</small></div><div class="stat"><span>MAIN BURN LEFT (EST.)</span><b id="burnTime">497 s</b></div>
   </section>
   <section class="objective"><small>MISSION 01 / ASCENT</small><strong id="objective">Prepare for launch</strong><p id="detail">Set throttle and ignite. Take the shuttle above 100 km.</p><div class="goal"><i id="goalBar"></i></div></section>
   <div class="center-reticle" aria-hidden="true">+</div>
   <section class="controls" aria-label="Shuttle controls">
     <div class="throttle"><label for="throttle">MAIN ENGINE THROTTLE <b id="throttlePct">100%</b></label><input id="throttle" type="range" min="0" max="100" value="100" step="1"></div>
     <div class="control-row"><button id="ignite" class="launch">IGNITE / LIFTOFF</button><button id="pause">PAUSE</button><button id="reset">RESET</button></div>
-    <div class="pilot-row"><div class="pad"><small>PITCH</small><button data-hold="up" aria-label="Pitch toward vertical">▲</button><button data-hold="down" aria-label="Pitch toward horizon">▼</button></div><div class="pad"><small>HEADING</small><button data-hold="left" aria-label="Turn left">◀</button><button data-hold="right" aria-label="Turn right">▶</button></div><div class="pad"><small>TIME</small><button id="warp" aria-label="Change time acceleration">1×</button></div></div>
-    <p class="keys">W / S pitch · A / D heading · Shift / Ctrl throttle · Space ignite · C camera</p>
+    <div class="pilot-row"><div class="pad pitch-pad"><small>PITCH</small><button data-hold="left" aria-label="Pitch toward vertical">◀</button><button data-hold="right" aria-label="Pitch toward horizon">▶</button></div><button id="auto" aria-pressed="false" aria-label="Toggle ascent autopilot">AUTO: OFF</button><div class="pad"><small>TIME</small><button id="warp" aria-label="Change time acceleration">1×</button></div></div>
+    <p class="keys">← / → pitch · P autopilot · Shift / Ctrl throttle · Space ignite · C camera</p>
   </section>
   <div id="notice" role="status" aria-live="polite"></div>
   <footer>SIMULATED ASCENT · NOT CERTIFIED FLIGHT SOFTWARE</footer>
