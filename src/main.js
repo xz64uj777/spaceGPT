@@ -34,7 +34,7 @@ let trajectory=true, hudVisible=true, lastMapDraw=0, lastPlanetReadout=0
 function setView(next){
  view=next;cameraGestures.reset()
  const earth=view===3
- orbit.minZoom=earth?.06:.35;orbit.maxZoom=earth?12:6;orbit.lockRotation=earth
+ orbit.minZoom=earth?.12:.35;orbit.maxZoom=earth?12:6;orbit.lockRotation=earth
  $('earth-fit').hidden=!earth
  $('sim').classList.toggle('planet-mode',earth)
  $('camera').textContent=['CAM: TRACK','CAM: CHASE','CAM: SIDE','CAM: EARTH SIDE'][view]
@@ -154,7 +154,7 @@ function frame(now){
   syncVisual(dt);hud();if(now>noticeUntil)$('notice').classList.remove('visible')
   if(view===3){
    const info=planetView.render(renderer,state,orbit,trajectory,dt)
-   if(now-lastPlanetReadout>150){$('earth-scale').textContent=info.zoom.toFixed(2)+'× · camera '+Math.round(info.distanceKm).toLocaleString()+' km above Earth';lastPlanetReadout=now}
+   if(now-lastPlanetReadout>150){$('earth-scale').textContent=info.zoom.toFixed(2)+'× · '+Math.round(info.spanKm).toLocaleString()+' km vertical view';lastPlanetReadout=now}
   }else renderer.render(scene,camera)
   if(!$('map-panel').hidden&&now-lastMapDraw>200){flightMap.draw(state,trajectory);lastMapDraw=now}
   requestAnimationFrame(frame)

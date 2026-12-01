@@ -32,12 +32,35 @@ function earthTexture(){
  g.globalAlpha=.13;g.fillStyle='#fff';for(let i=0;i<380;i++){const x=(i*137.507)%1024,y=(i*67.281)%512;g.beginPath();g.ellipse(x,y,12+i%33,2+i%5,-.3,0,Math.PI*2);g.fill()}
  g.globalAlpha=1;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t
 }
+// Local side profile: physical altitude scale, with a curved horizon below the craft.
+export const ORBIT_REFERENCE_ALTITUDE=400000
+export function earthSideFrame(state,aspect,zoom=1){
+ const angle=state.z/EARTH_RADIUS
+ const top=Math.max(ORBIT_REFERENCE_ALTITUDE,state.y*1.12)
+ const height=2.6*top/EARTH_RADIUS*Math.max(.12,Math.min(12,zoom))
+ return {angle,centerRadius:1+.32*top/EARTH_RADIUS,height,width:height*Math.max(.15,aspect)}
+}
 export function createPlanetView(){
  const scene=new THREE.Scene();scene.background=new THREE.Color('#030817')
- const camera=new THREE.PerspectiveCamera(42,1,.0005,400)
+ const camera=new THREE.OrthographicCamera(-1,1,1,-1,.0005,400)
  const earth=new THREE.Mesh(new THREE.SphereGeometry(1,96,64),new THREE.MeshStandardMaterial({map:earthTexture(),roughness:1}));earth.rotation.y=-Math.PI*.7;scene.add(earth)
  scene.add(new THREE.HemisphereLight('#c5e8ff','#12314d',1.7));const sun=new THREE.DirectionalLight('#fff4df',2.5);sun.position.set(-3,4,5);scene.add(sun)
  const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1+GOAL_ALTITUDE/EARTH_RADIUS,64,48),new THREE.MeshBasicMaterial({color:'#6dbdf4',transparent:true,opacity:.17,side:THREE.BackSide,depthWrite:false}));scene.add(atmosphere)
+ // Draw reference arcs in the actual flight plane; they remain visible when PATH is off.
+ const ring=(alt,color,dashed=false)=>{
+  const r=1+alt/EARTH_RADIUS,points=[]
+  for(let i=0;i<=1440;i++){const a=i*Math.PI*2/1440;points.push(new THREE.Vector3(r*Math.sin(a),r*Math.cos(a),0))}
+  const material=dashed?new THREE.LineDashedMaterial({color,dashSize:.002,gapSize:.001,depthTest:false,transparent:true,opacity:.9}):new THREE.LineBasicMaterial({color,depthTest:false,transparent:true,opacity:.9})
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),material);line.computeLineDistances();line.renderOrder=2;scene.add(line)
+ }
+ ring(0,'#83bbd6');ring(GOAL_ALTITUDE,'#7cdcff',true);ring(ORBIT_REFERENCE_ALTITUDE,'#d4a8ff',true)
+ const referenceLabel=(text,color)=>{
+  const c=document.createElement('canvas');c.width=512;c.height=64
+  const g=c.getContext('2d');g.font='bold 36px system-ui';g.textBaseline='middle';g.fillStyle='#071321e8';g.fillRect(0,3,512,58);g.fillStyle=color;g.fillText(text,12,32)
+  const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace
+  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthTest:false,transparent:true}));label.renderOrder=8;scene.add(label);return label
+ }
+ const labels=[[0,referenceLabel('EARTH SURFACE','#b6d9e9')],[GOAL_ALTITUDE,referenceLabel('100 km · SPACE','#7cdcff')],[ORBIT_REFERENCE_ALTITUDE,referenceLabel('400 km · ORBIT REF.','#d4a8ff')]]
  const stars=[];for(let i=0;i<1600;i++){const a=i*2.39996323,b=Math.acos(1-2*(i+.5)/1600);stars.push(35*Math.sin(b)*Math.cos(a),35*Math.cos(b),35*Math.sin(b)*Math.sin(a))}
  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:'#cfe7ff',size:.026,sizeAttenuation:true})))
  const marker=(color,r)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),new THREE.MeshBasicMaterial({color,depthTest:false}));m.renderOrder=5;scene.add(m);return m}
@@ -51,24 +74,31 @@ export function createPlanetView(){
  function reset(){history.splice(0,history.length,{y:0,z:0});lastSample=0;lastPrediction=-Infinity;future=[];dirty=true}
  function record(s){if(s.time-lastSample>=1){history.push({y:s.y,z:s.z});lastSample=s.time;if(history.length>3600)history.splice(1,1);dirty=true}}
  function render(renderer,s,orbit,showTrajectory,dt){
-  const size=renderer.getSize(new THREE.Vector2());camera.aspect=size.x/Math.max(1,size.y);camera.updateProjectionMatrix()
+  const size=renderer.getSize(new THREE.Vector2())
+  const frame=earthSideFrame(s,size.x/Math.max(1,size.y),orbit.zoom)
   const p=vec(s);shuttle.position.copy(p)
-  // Center on Earth, not the shuttle. Fit the whole globe on entry in either orientation.
-  const distance=earthFitDistance(camera.aspect,Math.max(1.02,p.length()))
-  // Fixed side view, perpendicular to the XY flight plane. Zoom changes distance only.
-  camera.position.set(0,0,Math.min(160,Math.max(1.045,distance*orbit.zoom)))
-  camera.lookAt(0,0,0)
-  // Keep markers readable at planet scale without inflating the planet itself.
-  shuttle.scale.setScalar(Math.max(.2,camera.position.distanceTo(p)*.9))
-  launch.scale.setScalar(Math.max(.2,camera.position.distanceTo(launch.position)*.9))
-  const actualZoom=distance/camera.position.length()
-  flown.visible=forecast.visible=altitudeLine.visible=showTrajectory
-  if(showTrajectory){
-   if(dirty||s.time-lastPrediction>=2){path(flown,[...history,{y:s.y,z:s.z}]);future=predictTrajectory(s);path(forecast,[{y:s.y,z:s.z},...future]);lastPrediction=s.time;dirty=false}
-   altitudeLine.geometry.dispose();altitudeLine.geometry=new THREE.BufferGeometry().setFromPoints([p.clone().normalize(),p])
+  const radial=new THREE.Vector3(Math.sin(frame.angle),Math.cos(frame.angle),0)
+  const tangent=new THREE.Vector3(Math.cos(frame.angle),-Math.sin(frame.angle),0)
+  const center=radial.clone().multiplyScalar(frame.centerRadius)
+  camera.left=-frame.width/2;camera.right=frame.width/2;camera.top=frame.height/2;camera.bottom=-frame.height/2
+  camera.position.copy(center).add(new THREE.Vector3(0,0,4));camera.up.copy(radial);camera.lookAt(center);camera.updateProjectionMatrix()
+  const pixel=frame.height/Math.max(1,size.y)
+  shuttle.scale.setScalar(pixel*7/.009);launch.scale.setScalar(pixel*4/.007)
+  const labelWidth=Math.min(150,size.x*.38)*pixel,labelHeight=labelWidth/8
+  for(const [alt,label] of labels){
+   const r=1+alt/EARTH_RADIUS
+   const x=Math.min(r*.65,Math.max(0,frame.width/2-labelWidth*.55-pixel*8))
+   const y=Math.sqrt(r*r-x*x)
+   label.position.copy(radial).multiplyScalar(y+labelHeight*.65).addScaledVector(tangent,-x)
+   label.scale.set(labelWidth,labelHeight,1)
+   label.visible=labelHeight>0
   }
+  flown.visible=forecast.visible=showTrajectory
+  altitudeLine.visible=true
+  if(showTrajectory&&(dirty||s.time-lastPrediction>=2)){path(flown,[...history,{y:s.y,z:s.z}]);future=predictTrajectory(s);path(forecast,[{y:s.y,z:s.z},...future]);lastPrediction=s.time;dirty=false}
+  altitudeLine.geometry.dispose();altitudeLine.geometry=new THREE.BufferGeometry().setFromPoints([p.clone().normalize(),p])
   renderer.render(scene,camera)
-  return {zoom:actualZoom,distanceKm:(camera.position.length()-1)*EARTH_RADIUS/1000}
+  return {zoom:1/Math.max(.12,Math.min(12,orbit.zoom)),spanKm:frame.height*EARTH_RADIUS/1000}
  }
  return {reset,record,render}
 }

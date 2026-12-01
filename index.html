@@ -4,7 +4,7 @@
 <body>
 <main id="sim">
   <canvas id="scene" aria-label="3D space shuttle launch simulation"></canvas>
-  <header><div class="brand"><span class="mark">SG</span><div><strong>SPACEGPT</strong><small>SHUTTLE SIMULATOR / 07</small></div></div><div class="phase"><i></i><span id="phase">PRELAUNCH</span></div><button id="camera" aria-label="Switch camera">CAM: TRACK</button><button id="hud-toggle" aria-pressed="true">HUD ON</button></header>
+  <header><div class="brand"><span class="mark">SG</span><div><strong>SPACEGPT</strong><small>SHUTTLE SIMULATOR / 08</small></div></div><div class="phase"><i></i><span id="phase">PRELAUNCH</span></div><button id="camera" aria-label="Switch camera">CAM: TRACK</button><button id="hud-toggle" aria-pressed="true">HUD ON</button></header>
   <section class="telemetry" aria-label="Flight instruments">
     <div class="eyebrow">FLIGHT TELEMETRY</div>
     <div class="primary"><small>ALTITUDE</small><strong id="altitude">0.00</strong><span>KM</span></div>
@@ -21,7 +21,7 @@
   <section class="objective"><small>MISSION 01 / ASCENT</small><strong id="objective">Prepare for launch</strong><p id="detail">Set throttle and ignite. Take the shuttle above 100 km.</p><div class="goal"><i id="goalBar"></i></div><div class="next-label">WHAT NEXT?</div><p id="next-guidance">Set throttle to 100%, then ignite.</p></section>
   <nav class="view-toolbar" aria-label="Camera view options"><button id="map-toggle" aria-pressed="false">EARTH 3D</button><button id="diagram-toggle" aria-controls="map-panel" aria-expanded="false">MAP</button><button id="trajectory-toggle" hidden aria-pressed="true">PATH ON</button><button id="earth-fit" hidden>FIT</button></nav>
   <section id="map-panel" hidden aria-label="Earth and trajectory diagram"><div class="map-header"><strong>EARTH / FLIGHT PATH</strong><button id="diagram-trajectory" aria-pressed="true">PATH ON</button><button id="map-close" aria-label="Close trajectory map">×</button></div><canvas id="earth-map" aria-label="Earth and ascent trajectory diagram"></canvas><div id="diagram-distance">0 km downrange · 0 km altitude</div><div class="map-key">White: launch · teal: flown / shuttle · dashed gold: forecast</div><div class="map-note">Schematic launch plane · auto-scaling ascent graph · forecast assumes current controls</div></section>
-  <div id="map-legend" hidden>EARTH SIDE · pinch to zoom · double tap to reset · white: launch · teal: shuttle / flown · gold: forecast <span id="map-distance"></span><span id="earth-scale"></span></div>
+  <div id="map-legend" hidden>EARTH SIDE · pinch / double tap · cyan: 100 km space · violet: 400 km orbit reference · teal: shuttle / flown · gold: forecast <span id="map-distance"></span><span id="earth-scale"></span></div>
   <aside id="flight-strip"><div id="compact-data"></div><div id="compact-guidance"></div></aside>
   <div class="center-reticle" aria-hidden="true">+</div>
   <div id="camera-hint">DRAG · PINCH TO ZOOM · DOUBLE TAP TO RESET</div>
