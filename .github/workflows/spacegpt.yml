@@ -1,0 +1,136 @@
+name: SpaceGPT - bootstrap, test and publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: spacegpt-main
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import SpaceManus prototype once
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f src/game/game.ts ]; then exit 0; fi
+          git clone --depth 1 https://github.com/xz64uj777/spacemanus.git "$RUNNER_TEMP/spacemanus"
+          git -C "$RUNNER_TEMP/spacemanus" rev-parse HEAD
+          git -C "$RUNNER_TEMP/spacemanus" archive HEAD | tar -x --exclude='.github' -C .
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          def edit(path, pairs):
+              p = Path(path)
+              s = p.read_text()
+              for a, b in pairs:
+                  if a not in s:
+                      raise RuntimeError(f"Expected source not found: {path}: {a[:60]}")
+                  s = s.replace(a, b, 1)
+              p.write_text(s)
+          edit('src/game/game.ts', [
+              ("    const rotation = this.shipRoot.rotation\n    rotation.order", """    if (this.stage === 'docked') {
+                this.velocity.set(0, 0, 0)
+                this.engineGlow.visible = false
+                this.boostWasOn = false
+                if (interact && MISSION_DEFINITIONS[this.missionId].requiresEva) this.beginEVA()
+                return
+              }
+              const rotation = this.shipRoot.rotation
+              rotation.order"""),
+              ("      if (this.stage === 'docked') {\n        if (MISSION_DEFINITIONS[this.missionId].requiresEva) this.beginEVA()\n      } else if (readiness.ready) {", "      if (this.stage !== 'approach') return\n      if (readiness.ready) {")
+          ])
+          edit('src/engine/save.ts', [("'game3d.save'", "'spacegpt.save.v1'")])
+          edit('src/game/missions.ts', [("'orbital.campaign.v1'", "'spacegpt.campaign.v1'")])
+          edit('index.html', [('Orbital: Flight &amp; EVA', 'SpaceGPT: Flight &amp; EVA')])
+          for path in ['src/i18n/en.json', 'src/i18n/zh-CN.json']:
+              p = Path(path)
+              data = json.loads(p.read_text())
+              data['game.title'] = 'SPACEGPT'
+              data['game.title.short'] = 'SPACEGPT'
+              for key in ['aria.loading', 'aria.missionControl', 'control.footerLeft', 'flight.header']:
+                  if key in data:
+                      data[key] = data[key].replace('Orbital', 'SpaceGPT').replace('ORBITAL', 'SPACEGPT')
+              p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+          p = Path('src/ui/orbital-ui.ts')
+          p.write_text(p.read_text().replace('>ORBITAL<', '>SPACEGPT<').replace('ORBITAL: FLIGHT', 'SPACEGPT: FLIGHT').replace('ORBITAL / FLIGHT', 'SPACEGPT / FLIGHT').replace('wordmark-emblem">O<', 'wordmark-emblem">S<').replace('flight-mark">O<', 'flight-mark">S<'))
+          p = Path('game-sharing.json')
+          p.write_text(p.read_text().replace('Orbital: Flight & EVA', 'SpaceGPT: Flight & EVA'))
+          p = Path('package.json')
+          data = json.loads(p.read_text())
+          data['name'] = 'spacegpt'
+          data['scripts']['dev'] = 'vite'
+          data['scripts']['build'] = 'pnpm github:build'
+          data['scripts']['preview'] = 'vite preview --port 4173 --strictPort'
+          p.write_text(json.dumps(data, indent=2) + '\n')
+          Path('src/game/model-urls.ts').write_text("""const publicAsset = (path: string) => `${import.meta.env.BASE_URL}${path}`
+          export const MODEL_URLS = Object.freeze({
+            ship: publicAsset('models/crew_shuttle.glb'),
+            astronaut: publicAsset('models/eva_astronaut.glb'),
+          })
+          export const FAVICON_URL = publicAsset('favicon.png')
+          """)
+          p = Path('README.md')
+          p.write_text(p.read_text().replace('# Orbital: Flight & EVA', '# SpaceGPT', 1).replace('a two-mission campaign', 'a three-mission campaign', 1).replace('## Gameplay and controls', '## SpaceGPT changes\n\n- Independent local save and campaign keys.\n- Docked spacecraft hold position and attitude; EVA remains available.\n- Local assets work in dev and production.\n- Next: navigation, fuel, docking capture, repairs and survival.\n\n## Gameplay and controls', 1))
+          edit('tests/game-flight.test.ts', [("  it('supports a moving tethered EVA", """  it('locks docked flight inputs while allowing EVA', () => {
+              const { game, input, heldActions } = buildGame()
+              game.start('relay')
+              game.shipRoot.position.copy(game.targetPosition).add(new THREE.Vector3(0, 0, 8))
+              game.requestInteract()
+              game.step(1 / 60)
+              expect(game.stage).toBe('docked')
+              const position = game.shipRoot.position.clone()
+              const attitude = game.shipRoot.quaternion.clone()
+              input.move.x = 1
+              input.move.y = 1
+              heldActions.add('sprint')
+              heldActions.add('rollRight')
+              input.takeLook.mockReturnValue({ x: 0.3, y: 0.2 })
+              game.step(0.5)
+              expect(game.shipRoot.position.equals(position)).toBe(true)
+              expect(game.shipRoot.quaternion.equals(attitude)).toBe(true)
+              expect(game.velocity.length()).toBe(0)
+              game.requestInteract()
+              game.step(1 / 60)
+              expect(game.stage).toBe('eva')
+            })
+
+            it('supports a moving tethered EVA""")])
+          PY
+          git config user.name 'SpaceGPT bootstrap'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m "Import SpaceManus prototype and stabilize docked flight"
+          git push origin HEAD:main
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm github:build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment
