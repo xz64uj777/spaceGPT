@@ -16,15 +16,15 @@ export function earthPoint(point, radius, cx, cy, altitudeScale=1){
 export function guidanceText(s){
   if(s.ended)return 'Flight ended. Reset for another launch.'
   if(!s.ignited)return 'Set throttle to 100%, then ignite. Autopilot is optional.'
-  if(s.y<180)return 'Hold vertical until the tower is clear.'
+  if(s.y<180)return (s.autopilot?'AUTO · ':'')+'Hold vertical until the tower is clear.'
   if(!s.tank)return 'Main engines are off. Monitor altitude and coast.'
-  if(s.autopilot)return 'Autopilot is managing the ascent. Switch AUTO off to take control.'
-  if(s.vy<0&&!s.reachedSpace)return 'Descending: pitch left toward vertical and raise throttle.'
-  if(s.throttle<.75)return 'Raise main engine throttle for powered ascent.'
+  const mode=s.autopilot?'AUTO · ':''
+  if(s.vy<0&&!s.reachedSpace)return mode+'Descending: pitch toward vertical and increase throttle.'
+  if(s.throttle<.75)return mode+'Raise main engine throttle for powered ascent.'
   const target=Math.min(62,Math.max(0,(s.y-180)/2400)), pitch=s.pitch*180/Math.PI
-  if(pitch>target+8)return 'Pitch left toward '+Math.round(target)+'° to maintain climb.'
-  if(pitch<target-8)return 'Pitch right toward '+Math.round(target)+'° to build forward speed.'
-  return s.reachedSpace?'Space reached. Continue monitoring speed and fuel; altitude alone is not orbit.':'Hold pitch near '+Math.round(target)+'° and monitor climb.'
+  if(pitch>target+8)return mode+'Pitch left toward '+Math.round(target)+'° to maintain climb.'
+  if(pitch<target-8)return mode+'Pitch right toward '+Math.round(target)+'° to build forward speed.'
+  return mode+(s.reachedSpace?'Space reached. Monitor speed and fuel; altitude alone is not orbit.':(s.boosters?'Boosters firing. ':'Main engine ascent. ')+'Hold '+Math.round(target)+'° pitch · 100% throttle · monitor climb.')
 }
 export function createFlightMap(canvas){
   const ctx=canvas.getContext('2d'), history=[{y:0,z:0}]

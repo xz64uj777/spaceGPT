@@ -1,0 +1,67 @@
+import * as THREE from 'three'
+import { EARTH_RADIUS, GOAL_ALTITUDE } from './physics.js'
+import { predictTrajectory } from './flight-map.js'
+import { orbitOffset } from './camera-orbit.js'
+
+// Normalized celestial coordinates keep large-scale rendering separate from metre-scale flight.
+export const bodies = [{id:'earth',name:'Earth',radius:1,position:[0,0,0],type:'planet'}]
+export function planetPosition(p){
+ const a=p.z/EARTH_RADIUS,r=1+p.y/EARTH_RADIUS
+ return [r*Math.sin(a),r*Math.cos(a),0]
+}
+function earthTexture(){
+ const c=document.createElement('canvas');c.width=1024;c.height=512
+ const g=c.getContext('2d')
+ g.fillStyle='#195379';g.fillRect(0,0,1024,512)
+ // Stylized geographic silhouettes; not a navigational Earth texture.
+ const continents=[
+ [[-165,67],[-140,72],[-105,72],[-81,61],[-59,50],[-66,43],[-81,26],[-98,19],[-112,31],[-125,49],[-153,58]],
+ [[-81,12],[-62,9],[-35,-5],[-46,-23],[-58,-39],[-68,-55],[-76,-33],[-80,-10]],
+ [[-55,60],[-49,83],[-21,80],[-18,65],[-37,59]],
+ [[-17,35],[9,37],[32,31],[52,11],[40,-16],[20,-35],[9,-28],[-5,-4],[-17,14]],
+ [[-11,36],[-10,58],[28,72],[62,76],[101,76],[146,68],[179,58],[153,41],[140,24],[119,9],[104,2],[89,23],[76,8],[58,26],[39,40],[21,40]],
+ [[112,-12],[139,-10],[153,-27],[145,-39],[117,-35]],
+ [[-180,-73],[-110,-70],[-40,-72],[30,-68],[90,-72],[180,-73],[180,-90],[-180,-90]]
+ ]
+ for(const poly of continents){g.beginPath();poly.forEach(([lon,lat],i)=>{const x=(lon+180)/360*1024,y=(90-lat)/180*512;i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.fillStyle=poly===continents[6]?'#d6e5e9':'#648b62';g.fill();g.strokeStyle='#82a67e';g.lineWidth=1;g.stroke()}
+ g.globalAlpha=.13;g.fillStyle='#fff';for(let i=0;i<380;i++){const x=(i*137.507)%1024,y=(i*67.281)%512;g.beginPath();g.ellipse(x,y,12+i%33,2+i%5,-.3,0,Math.PI*2);g.fill()}
+ g.globalAlpha=1;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t
+}
+export function createPlanetView(){
+ const scene=new THREE.Scene();scene.background=new THREE.Color('#030817')
+ const camera=new THREE.PerspectiveCamera(42,1,.001,100)
+ const earth=new THREE.Mesh(new THREE.SphereGeometry(1,96,64),new THREE.MeshStandardMaterial({map:earthTexture(),roughness:1}));earth.rotation.y=-Math.PI*.7;scene.add(earth)
+ scene.add(new THREE.HemisphereLight('#c5e8ff','#12314d',1.7));const sun=new THREE.DirectionalLight('#fff4df',2.5);sun.position.set(-3,4,5);scene.add(sun)
+ const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1+GOAL_ALTITUDE/EARTH_RADIUS,64,48),new THREE.MeshBasicMaterial({color:'#6dbdf4',transparent:true,opacity:.17,side:THREE.BackSide,depthWrite:false}));scene.add(atmosphere)
+ const stars=[];for(let i=0;i<1600;i++){const a=i*2.39996323,b=Math.acos(1-2*(i+.5)/1600);stars.push(35*Math.sin(b)*Math.cos(a),35*Math.cos(b),35*Math.sin(b)*Math.sin(a))}
+ const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:'#cfe7ff',size:.026,sizeAttenuation:true})))
+ const marker=(color,r)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),new THREE.MeshBasicMaterial({color,depthTest:false}));m.renderOrder=5;scene.add(m);return m}
+ const launch=marker('#ffffff',.007), shuttle=marker('#6bf2d6',.009);launch.position.set(0,1,0)
+ const flown=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#6bf2d6',depthTest:false}));flown.renderOrder=4;scene.add(flown)
+ const forecast=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({color:'#ffcb72',dashSize:.007,gapSize:.004,depthTest:false}));forecast.renderOrder=4;scene.add(forecast)
+ const altitudeLine=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#87b8da',transparent:true,opacity:.7,depthTest:false}));scene.add(altitudeLine)
+ const history=[{y:0,z:0}];let lastSample=0,lastPrediction=-Infinity,future=[],dirty=true
+ const vec=p=>new THREE.Vector3(...planetPosition(p))
+ function path(line,points){line.geometry.dispose();line.geometry=new THREE.BufferGeometry().setFromPoints(points.map(vec));line.computeLineDistances()}
+ function reset(){history.splice(0,history.length,{y:0,z:0});lastSample=0;lastPrediction=-Infinity;future=[];dirty=true}
+ function record(s){if(s.time-lastSample>=1){history.push({y:s.y,z:s.z});lastSample=s.time;if(history.length>3600)history.splice(1,1);dirty=true}}
+ function render(renderer,s,orbit,showTrajectory,dt){
+  const size=renderer.getSize(new THREE.Vector2());camera.aspect=size.x/Math.max(1,size.y);camera.updateProjectionMatrix()
+  const p=vec(s);shuttle.position.copy(p)
+  // At low altitude, focus on the surface near the vehicle; zoom out to see the whole planet.
+  const focus=p.clone().multiplyScalar(.83)
+  const defaultOffset=new THREE.Vector3(.15,.12,Math.max(.48,Math.min(3.6,.48+s.y/EARTH_RADIUS*2)))
+  const o=orbitOffset(orbit,defaultOffset.x,defaultOffset.y,defaultOffset.z,.07,12)
+  camera.position.set(o.x,o.y,o.z).add(focus)
+  if(camera.position.length()<1.035)camera.position.setLength(1.035)
+  camera.lookAt(focus)
+  const pixelScale=Math.max(.35,Math.min(3,camera.position.distanceTo(p)*.7));shuttle.scale.setScalar(pixelScale);launch.scale.setScalar(pixelScale)
+  flown.visible=forecast.visible=altitudeLine.visible=showTrajectory
+  if(showTrajectory){
+   if(dirty||s.time-lastPrediction>=2){path(flown,[...history,{y:s.y,z:s.z}]);future=predictTrajectory(s);path(forecast,[{y:s.y,z:s.z},...future]);lastPrediction=s.time;dirty=false}
+   altitudeLine.geometry.dispose();altitudeLine.geometry=new THREE.BufferGeometry().setFromPoints([p.clone().normalize(),p])
+  }
+  renderer.render(scene,camera)
+ }
+ return {reset,record,render}
+}

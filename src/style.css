@@ -27,3 +27,17 @@
 @media(max-height:370px) and (orientation:landscape){.propellant{top:153px}#earth-map{height:110px}.map-key{font-size:9px}}
 
 #scene{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#scene.camera-dragging{cursor:grabbing}#camera-hint{position:absolute;left:50%;top:69%;transform:translate(-50%,-50%);font-size:10px;letter-spacing:.5px;color:#e6f5ff;background:#071827bf;padding:5px 8px;border-radius:5px;white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px #000}#camera-hint.used{display:none}@media(max-width:700px){#camera-hint{top:auto;bottom:220px;font-size:8px}}@media(max-height:540px) and (orientation:landscape){#camera-hint{top:45%;bottom:auto;font-size:8px}}
+
+/* Build 05: planet view is a camera, not an overlay. */
+.view-toolbar{position:absolute;left:22px;bottom:24px;z-index:4;display:flex;gap:6px}
+.view-toolbar #map-toggle{position:static;transform:none}.view-toolbar button[hidden],#map-legend[hidden]{display:none}
+#flight-strip{display:none;position:absolute;left:50%;top:74px;transform:translateX(-50%);width:min(560px,calc(100% - 28px));text-align:center;pointer-events:none;z-index:3;text-shadow:0 1px 4px #000}
+#compact-data{font-size:11px;color:#a9e5ff;font-weight:700;letter-spacing:.3px}#compact-guidance{font-size:12px;color:#e5f6ff;line-height:1.4;margin-top:5px}
+#map-legend{position:absolute;bottom:217px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);font-size:10px;text-align:center;color:#d4eaf5;pointer-events:none;text-shadow:0 1px 4px #000}#map-distance{display:block;margin-top:3px;font-size:11px}
+.planet-mode .telemetry,.planet-mode .objective,.planet-mode .propellant,.planet-mode .center-reticle,.planet-mode #camera-hint,.clean-view .telemetry,.clean-view .objective,.clean-view .propellant,.clean-view .controls,.clean-view .center-reticle,.clean-view #camera-hint,.clean-view footer{display:none}
+.planet-mode #flight-strip,.clean-view #flight-strip{display:block}
+.planet-mode .controls{background:#071827b0}
+.clean-view #map-legend{bottom:70px}
+#hud-toggle{font-size:10px;white-space:nowrap}
+@media(max-width:700px){header{gap:5px}.brand small{display:none}.brand{gap:5px}.brand strong{font-size:11px}.phase{font-size:7px}#hud-toggle,#camera{font-size:8px;min-height:44px;padding:4px 7px}.view-toolbar{left:8px;top:64px;bottom:auto}.planet-mode .view-toolbar,.clean-view .view-toolbar{top:auto;bottom:205px}.clean-view .view-toolbar{bottom:12px}#flight-strip{top:67px}#compact-data{font-size:10px}#compact-guidance{font-size:11px}#map-legend{bottom:258px;font-size:9px}.clean-view #map-legend{bottom:70px}.planet-mode .controls{bottom:12px}}
+@media(max-height:540px) and (orientation:landscape){.view-toolbar,.planet-mode .view-toolbar,.clean-view .view-toolbar{top:auto;bottom:8px;left:8px}#flight-strip{top:58px}#map-legend{bottom:172px}.clean-view #map-legend{bottom:64px}}
