@@ -21,8 +21,9 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: |
           pnpm preview --host 127.0.0.1 > /tmp/preview.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/spaceGPT/ >/dev/null && break; sleep 1; done
-          node tests/babylon-smoke.mjs
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null || { cat /tmp/preview.log; exit 1; }
+          node tests/babylon-smoke.mjs || { cat /tmp/preview.log; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
