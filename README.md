@@ -18,3 +18,5 @@ The GitHub Actions workflow runs tests, builds and publishes the main branch to 
 Build 02: dedicated propellant gauges show remaining mass, low-fuel warnings, separation status and estimated main engine burn time. Autopilot uses a simplified altitude-based pitch program, not orbital insertion guidance.
 
 Build 03: Earth view opens a live schematic of the launch plane with flown and predicted trajectory toggles, and a zoomed altitude/downrange plot. Forecast uses the same ascent solver with unchanged controls (or active autopilot). Boosters and tank visibly jettison and coast separately on approximate ballistic paths. The ascent model remains simplified, not a full orbital solver.
+
+Build 04: drag the 3D view to orbit the shuttle; pinch with two fingers or scroll the mouse wheel to zoom. Camera presets reset the orbit offset. Flight controls are unchanged.

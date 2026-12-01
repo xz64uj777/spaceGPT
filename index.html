@@ -4,7 +4,7 @@
 <body>
 <main id="sim">
   <canvas id="scene" aria-label="3D space shuttle launch simulation"></canvas>
-  <header><div class="brand"><span class="mark">SG</span><div><strong>SPACEGPT</strong><small>SHUTTLE SIMULATOR / 03</small></div></div><div class="phase"><i></i><span id="phase">PRELAUNCH</span></div><button id="camera" aria-label="Switch camera">CAMERA: TRACK</button></header>
+  <header><div class="brand"><span class="mark">SG</span><div><strong>SPACEGPT</strong><small>SHUTTLE SIMULATOR / 04</small></div></div><div class="phase"><i></i><span id="phase">PRELAUNCH</span></div><button id="camera" aria-label="Switch camera">CAMERA: TRACK</button></header>
   <section class="telemetry" aria-label="Flight instruments">
     <div class="eyebrow">FLIGHT TELEMETRY</div>
     <div class="primary"><small>ALTITUDE</small><strong id="altitude">0.00</strong><span>KM</span></div>
@@ -22,6 +22,7 @@
   <button id="map-toggle" aria-controls="map-panel" aria-expanded="false">EARTH VIEW</button>
   <section id="map-panel" hidden aria-label="Earth and trajectory"><div class="map-header"><strong>EARTH / FLIGHT PATH</strong><button id="trajectory-toggle" aria-pressed="true">TRAJECTORY ON</button><button id="map-close" aria-label="Close Earth view">×</button></div><canvas id="earth-map" aria-label="Earth and ascent trajectory diagram"></canvas><div id="map-distance">0 km downrange · 0 km altitude</div><div class="map-key">● Shuttle · white: launch · solid: flown · dashed: forecast</div><div class="map-note">Schematic launch plane · zoom auto-scales · forecast assumes current controls</div></section>
   <div class="center-reticle" aria-hidden="true">+</div>
+  <div id="camera-hint">DRAG TO ORBIT · PINCH / SCROLL TO ZOOM</div>
   <section class="controls" aria-label="Shuttle controls">
     <div class="throttle"><label for="throttle">MAIN ENGINE THROTTLE <b id="throttlePct">100%</b></label><input id="throttle" type="range" min="0" max="100" value="100" step="1"></div>
     <div class="control-row"><button id="ignite" class="launch">IGNITE / LIFTOFF</button><button id="pause">PAUSE</button><button id="reset">RESET</button></div>

@@ -3,9 +3,11 @@ import { createShuttle, createPad } from './shuttle.js'
 import { initialState, step, ignite, flightPhase, BOOSTER_FUEL, TANK_FUEL, GOAL_ALTITUDE, mass } from './physics.js'
 import { createFlightMap, guidanceText } from './flight-map.js'
 import { createStaging } from './staging.js'
+import { createOrbitState, orbitOffset, bindCameraGestures } from './camera-orbit.js'
 import './style.css'
 const $=id=>document.getElementById(id)
 const canvas=$('scene')
+const orbit=createOrbitState(), cameraGestures=bindCameraGestures(canvas,orbit,()=>{$('camera-hint').classList.add('used')})
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false})
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.75))
 renderer.outputColorSpace=THREE.SRGBColorSpace
@@ -39,9 +41,9 @@ let noticeUntil=0
 function notify(s){$('notice').textContent=s;$('notice').classList.add('visible');noticeUntil=performance.now()+3500}
 function toggleAuto(){if(state.ended||!state.tank)return;state.autopilot=!state.autopilot;held.clear();notify(state.autopilot?'AUTOPILOT ENGAGED — GUIDED ASCENT':'MANUAL CONTROL');hud()}
 function launch(){if(ignite(state)){notify('IGNITION CONFIRMED — HOLD VERTICAL UNTIL CLEAR');$('ignite').disabled=true}}
-function reset(){staging.reset();flightMap.reset();state=initialState();paused=false;warp=1;accumulator=0;held.clear();$('throttle').value='100';$('pause').textContent='PAUSE';$('warp').textContent='1×';$('ignite').disabled=false;camera.position.set(83,55,104);syncVisual(0,true);hud()}
+function reset(){cameraGestures.reset();staging.reset();flightMap.reset();state=initialState();paused=false;warp=1;accumulator=0;held.clear();$('throttle').value='100';$('pause').textContent='PAUSE';$('warp').textContent='1×';$('ignite').disabled=false;camera.position.set(83,55,104);syncVisual(0,true);hud()}
 function togglePause(){paused=!paused;$('pause').textContent=paused?'RESUME':'PAUSE';accumulator=0;held.clear()}
-function toggleCamera(){view=(view+1)%3;$('camera').textContent=['CAMERA: TRACK','CAMERA: CHASE','CAMERA: SIDE'][view]}
+function toggleCamera(){cameraGestures.reset();view=(view+1)%3;$('camera').textContent=['CAMERA: TRACK','CAMERA: CHASE','CAMERA: SIDE'][view]}
 $('auto').addEventListener('click',toggleAuto);$('ignite').addEventListener('click',launch);$('reset').addEventListener('click',reset);$('pause').addEventListener('click',togglePause);$('camera').addEventListener('click',toggleCamera)
 $('warp').addEventListener('click',()=>{warp=warp===1?4:warp===4?10:1;$('warp').textContent=warp+'×'})
 $('throttle').addEventListener('input',e=>{if(!state.autopilot)state.throttle=Number(e.target.value)/100})
@@ -77,6 +79,10 @@ function syncVisual(dt,snap=false){
   if(view===0)desired.copy(target).add(new THREE.Vector3(77,30,102))
   else if(view===1)desired.copy(target).addScaledVector(direction,-82).add(new THREE.Vector3(31,15,38))
   else desired.copy(target).add(new THREE.Vector3(123,18,15))
+  desired.sub(target)
+  const offset=orbitOffset(orbit,desired.x,desired.y,desired.z)
+  desired.set(offset.x,offset.y,offset.z).add(target)
+  desired.y=Math.max(3,desired.y)
   if(snap||camera.position.distanceTo(desired)>5000)camera.position.copy(desired);else camera.position.lerp(desired,1-Math.exp(-5*Math.max(0,dt)))
   camera.up.copy(up);camera.lookAt(target)
 }

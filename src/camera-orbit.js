@@ -1,0 +1,39 @@
+// Camera-only input. It never changes spacecraft attitude, throttle or physics.
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
+export function createOrbitState(){return {yaw:0,elevation:0,zoom:1}}
+export function dragOrbit(s,dx,dy){s.yaw=(s.yaw-dx*.007)%(2*Math.PI);s.elevation=clamp(s.elevation+dy*.007,-Math.PI/2,Math.PI/2)}
+export function zoomOrbit(s,ratio){if(Number.isFinite(ratio)&&ratio>0)s.zoom=clamp(s.zoom*ratio,.35,6)}
+export function orbitOffset(s,x,y,z){
+ const radius=Math.hypot(x,y,z)||1
+ const yaw=Math.atan2(x,z)+s.yaw
+ const elevation=clamp(Math.asin(clamp(y/radius,-1,1))+s.elevation,-1.35,1.35)
+ const r=clamp(radius*s.zoom,42,850)
+ return {x:r*Math.cos(elevation)*Math.sin(yaw),y:r*Math.sin(elevation),z:r*Math.cos(elevation)*Math.cos(yaw)}
+}
+export function bindCameraGestures(canvas,s,onChange=()=>{}){
+ const pointers=new Map()
+ let pinch=0
+ const distance=()=>{const [a,b]=pointers.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}
+ const point=e=>({x:e.clientX,y:e.clientY})
+ const down=e=>{
+   if(e.pointerType==='mouse'&&e.button!==0)return
+   e.preventDefault();pointers.set(e.pointerId,point(e));canvas.setPointerCapture(e.pointerId);pinch=distance()
+   canvas.classList.add('camera-dragging')
+ }
+ const move=e=>{
+   const prev=pointers.get(e.pointerId);if(!prev)return
+   e.preventDefault();pointers.set(e.pointerId,point(e))
+   if(pointers.size>=2){const d=distance();if(pinch>0&&d>0)zoomOrbit(s,pinch/d);pinch=d}
+   else{dragOrbit(s,e.clientX-prev.x,e.clientY-prev.y)}
+   onChange()
+ }
+ const end=e=>{pointers.delete(e.pointerId);pinch=distance();if(!pointers.size)canvas.classList.remove('camera-dragging')}
+ const clear=()=>{pointers.clear();pinch=0;canvas.classList.remove('camera-dragging')}
+ canvas.addEventListener('pointerdown',down)
+ canvas.addEventListener('pointermove',move)
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,end)
+ canvas.addEventListener('wheel',e=>{e.preventDefault();const unit=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;zoomOrbit(s,Math.exp(clamp(e.deltaY*unit,-300,300)*.002));onChange()},{passive:false})
+ canvas.addEventListener('contextmenu',e=>e.preventDefault())
+ window.addEventListener('blur',clear)
+ return {reset(){clear();Object.assign(s,createOrbitState())}}
+}
