@@ -34,10 +34,10 @@ let trajectory=true, hudVisible=true, lastMapDraw=0, lastPlanetReadout=0
 function setView(next){
  view=next;cameraGestures.reset()
  const earth=view===3
- orbit.minZoom=earth?.06:.35;orbit.maxZoom=earth?12:6
+ orbit.minZoom=earth?.06:.35;orbit.maxZoom=earth?12:6;orbit.lockRotation=earth
  $('earth-fit').hidden=!earth
  $('sim').classList.toggle('planet-mode',earth)
- $('camera').textContent=['CAM: TRACK','CAM: CHASE','CAM: SIDE','CAM: EARTH'][view]
+ $('camera').textContent=['CAM: TRACK','CAM: CHASE','CAM: SIDE','CAM: EARTH SIDE'][view]
  $('map-toggle').textContent=earth?'SHUTTLE':'EARTH'
  $('map-toggle').setAttribute('aria-pressed',String(earth))
  $('trajectory-toggle').hidden=!earth

@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { EARTH_RADIUS, GOAL_ALTITUDE } from './physics.js'
 import { predictTrajectory } from './flight-map.js'
-import { orbitOffset } from './camera-orbit.js'
 
 // Normalized celestial coordinates keep large-scale rendering separate from metre-scale flight.
 export const bodies = [{id:'earth',name:'Earth',radius:1,position:[0,0,0],type:'planet'}]
@@ -56,9 +55,8 @@ export function createPlanetView(){
   const p=vec(s);shuttle.position.copy(p)
   // Center on Earth, not the shuttle. Fit the whole globe on entry in either orientation.
   const distance=earthFitDistance(camera.aspect,Math.max(1.02,p.length()))
-  const defaultOffset=new THREE.Vector3(.12,.42,1).normalize().multiplyScalar(distance)
-  const o=orbitOffset(orbit,defaultOffset.x,defaultOffset.y,defaultOffset.z,1.045,160)
-  camera.position.set(o.x,o.y,o.z)
+  // Fixed side view, perpendicular to the XY flight plane. Zoom changes distance only.
+  camera.position.set(0,0,Math.min(160,Math.max(1.045,distance*orbit.zoom)))
   camera.lookAt(0,0,0)
   // Keep markers readable at planet scale without inflating the planet itself.
   shuttle.scale.setScalar(Math.max(.2,camera.position.distanceTo(p)*.9))
