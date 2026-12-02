@@ -5,6 +5,7 @@ import { createFlightMap, guidanceText } from './flight-map.js'
 import { createPlanetView } from './planet-view.js'
 import { createStaging } from './staging.js'
 import { createOrbitState, orbitOffset, bindCameraGestures } from './camera-orbit.js'
+import { startRendezvous, stationTelemetry, selectAssist, orbitalControl, safeWarp, missionGuidance } from './orbital-mission.js'
 import './style.css'
 const $=id=>document.getElementById(id)
 const canvas=$('scene')
@@ -29,6 +30,10 @@ for(let i=0;i<1700;i++){const a=i*2.39996323,b=Math.acos(1-2*(i+.5)/1700);starPo
 starsGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3))
 const stars=new THREE.Points(starsGeo,new THREE.PointsMaterial({color:0xe2ecff,size:110,transparent:true,opacity:0,depthWrite:false,fog:false}));scene.add(stars)
 const ship=createShuttle();scene.add(ship.stack)
+const stationModel=new THREE.Group();stationModel.visible=false;scene.add(stationModel)
+const stationBody=new THREE.Mesh(new THREE.BoxGeometry(12,5,5),new THREE.MeshStandardMaterial({color:0xd7e4ef,metalness:.65,roughness:.4}));stationModel.add(stationBody)
+const truss=new THREE.Mesh(new THREE.BoxGeometry(4,3,70),new THREE.MeshStandardMaterial({color:0xbcc9d5}));stationModel.add(truss)
+for(const z of [-31,-15,15,31])for(const x of [-13,13]){const panel=new THREE.Mesh(new THREE.BoxGeometry(22,.35,8),new THREE.MeshStandardMaterial({color:0x244c92,metalness:.35,roughness:.5,emissive:0x07132c}));panel.position.set(x,0,z);stationModel.add(panel)}
 const staging=createStaging(scene,ship), planetView=createPlanetView(), flightMap=createFlightMap($('earth-map'))
 let trajectory=true, hudVisible=true, lastMapDraw=0, lastPlanetReadout=0
 function setView(next){
@@ -67,9 +72,12 @@ function launch(){if(ignite(state)){notify('IGNITION CONFIRMED — HOLD VERTICAL
 function reset(){cameraGestures.reset();staging.reset();planetView.reset();flightMap.reset();state=initialState();paused=false;warp=1;accumulator=0;held.clear();$('throttle').value='100';$('pause').textContent='PAUSE';$('warp').textContent='1×';$('ignite').disabled=false;camera.position.set(83,55,104);syncVisual(0,true);hud()}
 function togglePause(){paused=!paused;$('pause').textContent=paused?'RESUME':'PAUSE';accumulator=0;held.clear()}
 function toggleCamera(){setView((view+1)%4)}
-$('oms').addEventListener('click',()=>{if(setOMS(state,!state.omsActive))notify(state.omsActive?'OMS ARMED — SET PITCH AND THROTTLE':'OMS OFF — COASTING')});$('auto').addEventListener('click',toggleAuto);$('ignite').addEventListener('click',launch);$('reset').addEventListener('click',reset);$('pause').addEventListener('click',togglePause);$('camera').addEventListener('click',toggleCamera)
-$('warp').addEventListener('click',()=>{warp=warp===1?4:warp===4?10:1;$('warp').textContent=warp+'×'})
-$('throttle').addEventListener('input',e=>{if(!state.autopilot&&(state.tank||state.omsActive))state.throttle=Number(e.target.value)/100})
+$('oms').addEventListener('click',()=>{if(state.orbitAssist==='rendezvous')selectAssist(state,'manual');if(setOMS(state,!state.omsActive))notify(state.omsActive?'OMS ARMED — SET PITCH AND THROTTLE':'OMS OFF — COASTING')});$('auto').addEventListener('click',toggleAuto);$('ignite').addEventListener('click',launch);$('reset').addEventListener('click',reset);$('pause').addEventListener('click',togglePause);$('camera').addEventListener('click',toggleCamera)
+$('warp').addEventListener('click',()=>{const options=state.tank?[1,4,10]:[1,4,10,25,50,100];warp=safeWarp(state,options[(options.indexOf(warp)+1)%options.length]);$('warp').textContent=warp+'×'})
+$('mission-next').addEventListener('click',()=>{if(startRendezvous(state)){warp=1;paused=false;$('pause').textContent='PAUSE';notify('MISSION 2 — STATION RENDEZVOUS');hud()}})
+for(const b of document.querySelectorAll('[data-assist]'))b.addEventListener('click',()=>{if(selectAssist(state,b.dataset.assist)){held.clear();warp=1;notify(b.dataset.assist==='rendezvous'?'RENDEZVOUS AUTOPILOT ENGAGED':b.dataset.assist.toUpperCase()+' ATTITUDE');hud()}})
+
+$('throttle').addEventListener('input',e=>{if(!state.autopilot&&state.orbitAssist!=='rendezvous'&&(state.tank||state.omsActive))state.throttle=Number(e.target.value)/100})
 window.addEventListener('keydown',e=>{if(e.target instanceof HTMLInputElement)return;if(keymap[e.code]){e.preventDefault();held.add(keymap[e.code])}if(e.repeat)return;if(e.code==='Space'){e.preventDefault();launch()}if(e.code==='KeyC')toggleCamera();if(e.code==='KeyP')toggleAuto();if(e.code==='Escape')togglePause()})
 window.addEventListener('keyup',e=>{if(keymap[e.code])held.delete(keymap[e.code])})
 window.addEventListener('blur',()=>held.clear())
@@ -85,6 +93,7 @@ window.addEventListener('resize',resize);resize()
 function syncVisual(dt,snap=false){
   const {x,y,z,pitch}=state
   ship.stack.position.set(x,y,z)
+  const st=stationTelemetry(state);stationModel.visible=!!st&&st.distance<10000;if(st)stationModel.position.set(x,y+st.radial,z+st.tangent)
   if(!snap)camera.position.add(cameraDelta.copy(ship.stack.position).sub(lastShipPosition))
   lastShipPosition.copy(ship.stack.position)
   staging.update(state)
@@ -117,10 +126,10 @@ function hud(){
   $('met').textContent=String(Math.floor(state.time/60)).padStart(2,'0')+':'+String(Math.floor(state.time%60)).padStart(2,'0')
   $('pitch').textContent=Math.round(state.pitch*180/Math.PI)+'°'
   $('auto').textContent=state.autopilot?'AUTO: ON':'AUTO: OFF';$('auto').setAttribute('aria-pressed',String(state.autopilot));$('auto').disabled=state.ended||!state.tank
-  $('throttle').disabled=state.autopilot||(!state.tank&&!state.omsActive)||state.ended
+  $('throttle').disabled=state.autopilot||state.orbitAssist==='rendezvous'||(!state.tank&&!state.omsActive)||state.ended
   $('oms').hidden=state.tank;$('oms').disabled=state.ended||state.omsFuel<=0;$('oms').textContent=state.omsActive?'OMS ON':'OMS OFF';$('oms').setAttribute('aria-pressed',String(state.omsActive))
   $('throttle-label').textContent=state.tank?'MAIN ENGINE THROTTLE':'OMS THROTTLE'
-  for(const b of document.querySelectorAll('[data-hold]'))b.disabled=state.autopilot||state.ended
+  for(const b of document.querySelectorAll('[data-hold]'))b.disabled=state.autopilot||state.ended||(!state.tank&&state.orbitAssist&&state.orbitAssist!=='manual')
   $('mass').textContent=Math.round(mass(state)/1000).toLocaleString()+' t'
   const fuel=state.tankFuel/TANK_FUEL*100,boost=state.boosterFuel/BOOSTER_FUEL*100
   $('fuelPct').textContent=Math.ceil(fuel)+'%';$('fuelBar').style.width=fuel+'%'
@@ -140,20 +149,31 @@ function hud(){
   $('oms-row').hidden=state.tank
   $('goalBar').style.width=(state.orbitComplete?100:Math.max(0,Math.min(99,Math.min(state.y/TARGET_ORBIT,Math.abs(state.vz)/o.circularSpeed)*100)))+'%'
   $('objective').textContent=state.ended?(state.crashed?'Flight ended':'Touchdown'):state.orbitComplete?(o.stable?'ORBIT ESTABLISHED':'ORBIT LOST'):state.reachedSpace?'Achieve target orbit':state.ignited?'Ascent to orbit':'Prepare for launch'
-  $('next-guidance').textContent=guidanceText(state)
-  $('compact-guidance').textContent=guidanceText(state)
+  const mg=missionGuidance(state),st=stationTelemetry(state)
+  $('mission-label').textContent=state.station?'MISSION 02 / RENDEZVOUS':'MISSION 01 / ASCENT'
+  $('orbital-controls').hidden=state.tank||state.ended
+  $('mission-next').hidden=!state.orbitComplete||!o.stable||!!state.station
+  for(const b of document.querySelectorAll('[data-assist]')){b.hidden=b.dataset.assist==='rendezvous'&&(!state.station||state.station.complete);b.disabled=state.omsFuel<=0;b.setAttribute('aria-pressed',String((state.orbitAssist||'manual')===b.dataset.assist))}
+  $('station-data').textContent=st?(state.station.complete?'RENDEZVOUS COMPLETE · ':'STATION · ')+(st.distance>=1000?(st.distance/1000).toFixed(2)+' km':Math.round(st.distance)+' m')+' · REL '+st.speed.toFixed(1)+' m/s':''
+  if(state.station)$('objective').textContent=state.station.complete?'RENDEZVOUS COMPLETE':'RENDEZVOUS WITH STATION'
+  $('next-guidance').textContent=mg||guidanceText(state)
+  $('compact-guidance').textContent=(mg||guidanceText(state))+(st?' · '+$('station-data').textContent:'')
+  $('warp').textContent=warp+'×'
   $('compact-data').textContent=(state.y/1000).toFixed(1)+' km · '+Math.round(Math.hypot(state.vy,state.vz)).toLocaleString()+' m/s · '+Math.round(state.pitch*180/Math.PI)+'° pitch · '+Math.round(state.throttle*100)+'% throttle · '+(o.stable?'ORBIT':'SUBORBITAL')+' · AP '+formatAlt(o.apoapsis)+' / PE '+formatAlt(o.periapsis)
   $('map-distance').textContent=(state.z/1000).toFixed(1)+' km downrange · '+(state.y/1000).toFixed(1)+' km altitude'
   $('diagram-distance').textContent=$('map-distance').textContent
-  $('detail').textContent=state.ended?'Reset to attempt another flight.':state.orbitComplete?'Launch complete. Coast or use OMS for orbital maneuvers.':state.reachedSpace?'Raise periapsis and apoapsis into the 350–450 km target band.':state.ignited?(state.y<180?'Maintain vertical attitude until clear of the tower.':state.autopilot?'Guidance is controlling pitch and throttle. Toggle AUTO to take over.':'Control pitch and throttle. Watch fuel and climb rate.'):'Set throttle and ignite. Take the shuttle above 100 km.'
+  $('detail').textContent=state.ended?'Reset to attempt another flight.':state.station?(state.station.complete?'Station rendezvous complete. Docking is not implemented yet.':'Match position and relative velocity with the station.'):state.orbitComplete?'Mission 1 complete. Coast, practice OMS maneuvers or start Mission 2.':state.reachedSpace?'Raise periapsis and apoapsis into the 350–450 km target band.':state.ignited?(state.y<180?'Maintain vertical attitude until clear of the tower.':state.autopilot?'Guidance is controlling pitch and throttle. Toggle AUTO to take over.':'Control pitch and throttle. Watch fuel and climb rate.'):'Set throttle and ignite. Take the shuttle above 100 km.'
 }
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now
   if(!paused&&!state.ended){
-    accumulator+=dt*warp
+    warp=safeWarp(state,warp);accumulator+=dt*warp
     while(accumulator>=1/60){
       const hadBoosters=state.boosters,hadTank=state.tank
-      step(state,{pitch:axis('right','left'),throttle:axis('more','less')},1/60)
+      const wasComplete=state.station?.complete
+      step(state,orbitalControl(state,{pitch:axis('right','left'),throttle:axis('more','less')},1/60),1/60)
+      if(!wasComplete&&state.station?.complete){warp=1;notify('MISSION 2 COMPLETE — RENDEZVOUS')}
+      warp=safeWarp(state,warp)
       if(hadBoosters&&!state.boosters)staging.separateBoosters(state)
       if(hadTank&&!state.tank)staging.separateTank(state)
       planetView.record(state);flightMap.record(state)
