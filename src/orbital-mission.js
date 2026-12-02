@@ -18,7 +18,7 @@ export function selectAssist(s,mode){
  if(s.tank||s.ended||s.omsFuel<=0||!['manual','prograde','retrograde','rendezvous'].includes(mode)||mode==='rendezvous'&&(!s.station||s.station.complete))return false
  s.orbitAssist=mode
  if(mode==='rendezvous'){if(!s.omsActive)setOMS(s,true);s.throttle=0}
- else if(mode==='manual'){s.throttle=0}
+ else {s.throttle=0}
  return true
 }
 export function orbitalControl(s,input={},dt=1/60){
