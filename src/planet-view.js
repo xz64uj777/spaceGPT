@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { EARTH_RADIUS, GOAL_ALTITUDE } from './physics.js'
 import { predictTrajectory } from './flight-map.js'
+import { stationTelemetry } from './orbital-mission.js'
 
 // Normalized celestial coordinates keep large-scale rendering separate from metre-scale flight.
 export const bodies = [{id:'earth',name:'Earth',radius:1,position:[0,0,0],type:'planet'}]
@@ -64,7 +65,7 @@ export function createPlanetView(){
  const stars=[];for(let i=0;i<1600;i++){const a=i*2.39996323,b=Math.acos(1-2*(i+.5)/1600);stars.push(35*Math.sin(b)*Math.cos(a),35*Math.cos(b),35*Math.sin(b)*Math.sin(a))}
  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:'#cfe7ff',size:.026,sizeAttenuation:true})))
  const marker=(color,r)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),new THREE.MeshBasicMaterial({color,depthTest:false}));m.renderOrder=5;scene.add(m);return m}
- const launch=marker('#ffffff',.007), shuttle=marker('#6bf2d6',.009);launch.position.set(0,1,0)
+ const launch=marker('#ffffff',.007), shuttle=marker('#6bf2d6',.009),stationMarker=marker('#ff8be3',.008);stationMarker.visible=false;launch.position.set(0,1,0)
  const flown=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#6bf2d6',depthTest:false}));flown.renderOrder=4;scene.add(flown)
  const forecast=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({color:'#ffcb72',dashSize:.007,gapSize:.004,depthTest:false}));forecast.renderOrder=4;scene.add(forecast)
  const altitudeLine=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#87b8da',transparent:true,opacity:.7,depthTest:false}));scene.add(altitudeLine)
@@ -76,14 +77,14 @@ export function createPlanetView(){
  function render(renderer,s,orbit,showTrajectory,dt){
   const size=renderer.getSize(new THREE.Vector2())
   const frame=earthSideFrame(s,size.x/Math.max(1,size.y),orbit.zoom)
-  const p=vec(s);shuttle.position.copy(p)
+  const p=vec(s);shuttle.position.copy(p);const st=stationTelemetry(s);stationMarker.visible=!!st;if(st)stationMarker.position.copy(vec(st))
   const radial=new THREE.Vector3(Math.sin(frame.angle),Math.cos(frame.angle),0)
   const tangent=new THREE.Vector3(Math.cos(frame.angle),-Math.sin(frame.angle),0)
   const center=radial.clone().multiplyScalar(frame.centerRadius)
   camera.left=-frame.width/2;camera.right=frame.width/2;camera.top=frame.height/2;camera.bottom=-frame.height/2
   camera.position.copy(center).add(new THREE.Vector3(0,0,4));camera.up.copy(radial);camera.lookAt(center);camera.updateProjectionMatrix()
   const pixel=frame.height/Math.max(1,size.y)
-  shuttle.scale.setScalar(pixel*7/.009);launch.scale.setScalar(pixel*4/.007)
+  shuttle.scale.setScalar(pixel*7/.009);launch.scale.setScalar(pixel*4/.007);stationMarker.scale.setScalar(pixel*6/.008)
   const labelWidth=Math.min(150,size.x*.38)*pixel,labelHeight=labelWidth/8
   for(const [alt,label] of labels){
    const r=1+alt/EARTH_RADIUS
