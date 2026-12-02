@@ -23,7 +23,10 @@ export function selectAssist(s,mode){
 }
 export function orbitalControl(s,input={},dt=1/60){
  const m=s.orbitAssist||'manual'
- if(s.tank||s.ended||m==='manual')return input
+ if(s.tank||s.ended)return input
+ const station=stationTelemetry(s)
+ if(station&&!s.station.complete&&station.distance<=100&&station.speed<=.5){s.station.complete=true;s.orbitAssist='manual';if(s.omsActive)setOMS(s,false);return {pitch:0,throttle:0}}
+ if(m==='manual')return input
  let target=Math.atan2(s.vz,s.vy)+(m==='retrograde'?Math.PI:0)
  if(m==='rendezvous'){
   const q=stationTelemetry(s)
