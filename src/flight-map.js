@@ -1,5 +1,7 @@
 import { EARTH_RADIUS, GOAL_ALTITUDE, step, guidance, orbitalElements, TARGET_ORBIT } from './physics.js'
 
+import { stationTelemetry } from './orbital-mission.js'
+
 export function predictTrajectory(state, seconds=120, interval=4) {
   if (!state.ignited || state.ended) return []
   const copy={...state}, points=[]
@@ -59,6 +61,7 @@ export function createFlightMap(canvas){
     const project=p=>earthPoint(p,r,cx,cy)
     if(showTrajectory){drawPath(actual,project,'#7fe4d0');drawPath(predicted,project,'#f5cb76',[4,3])}
     const launch=project({y:0,z:0}),now=project(current);dot(...launch,'#ffffff',2.5);dot(...now,'#7fe4d0',3)
+    const station=stationTelemetry(s);if(station){const p=project(station);dot(...p,'#ff8be3',4);ctx.fillStyle='#ffb7ef';ctx.fillText('STATION',Math.min(W*.49-45,Math.max(3,p[0]+5)),Math.max(12,p[1]-5))}
     ctx.fillStyle='#c9dfed';ctx.fillText('LAUNCH',Math.max(3,cx-20),Math.min(H-5,cy+r+15))
     const left=W*.49,right=W-9,top=25,bottom=H-25
     ctx.fillStyle='#acc9dc';ctx.fillText('ASCENT / ZOOM',left,12)
