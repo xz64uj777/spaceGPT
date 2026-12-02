@@ -19,12 +19,12 @@ export function earthPoint(point, radius, cx, cy, altitudeScale=1){
 }
 export function guidanceText(s){
  if(s.ended)return 'Flight ended. Reset for another launch.'
- if(!s.ignited)return 'Set throttle to 100%, then ignite. Autopilot is optional.'
- if(s.y<180)return (s.autopilot?'AUTO · ':'')+'Hold vertical until the tower is clear.'
+ if(!s.ignited)return 'Training: set throttle to 100%, switch AUTO on for assistance, then ignite.'
+ if(s.y<180)return (s.autopilot?'AUTO · ':'')+'Hold pitch at 0° (vertical) until clear of the tower.'
  const o=orbitalElements(s)
- if(!s.tank)return s.omsActive?'OMS armed: pitch +90° prograde to raise the orbit, −90° retrograde to lower it. Watch periapsis.':o.stable?'Orbit established. Main engines off. Coast or arm OMS for maneuvers.':'Suborbital coast. Arm OMS if fuel permits; periapsis is below safe altitude.'
+ if(!s.tank)return s.omsActive?'OMS armed: prograde raises the opposite side of your orbit; retrograde lowers it. Watch periapsis.':o.stable?'Orbit established. Main engines off. Coast or arm OMS for maneuvers.':'Suborbital coast. Arm OMS if fuel permits; periapsis is below safe altitude.'
  const g=guidance(s),target=Math.round(g.target*180/Math.PI),throttle=Math.round(g.throttle*100)
- return (s.autopilot?'AUTO · ':'')+(s.boosters?'Booster ascent':s.reachedSpace?'Orbital insertion':'Main engine ascent')+' · target '+target+'° pitch / '+throttle+'% throttle. '+(o.stable?'Adjust both apsides toward 400 km.':s.reachedSpace?'Build tangential speed and raise periapsis.':'Climb while building tangential speed.')
+ return (s.autopilot?'AUTO · ':'')+(s.boosters?'Booster ascent':s.reachedSpace?'Orbital insertion':'Main engine ascent')+' · target '+target+'° pitch / '+throttle+'% throttle. '+(o.stable?'Aim for both orbit heights near 400 km.':s.reachedSpace?'Build horizontal speed. Periapsis is the lowest point of your orbit.':'Right arrow pitches toward the horizon; left pitches back toward vertical.')
 }
 export function createFlightMap(canvas){
   const ctx=canvas.getContext('2d'), history=[{y:0,z:0}]
