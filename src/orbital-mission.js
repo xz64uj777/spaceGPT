@@ -3,8 +3,8 @@ const TAU=2*Math.PI, R=EARTH_RADIUS+TARGET_ORBIT, N=Math.sqrt(MU/R**3)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export function startRendezvous(s){
- if(s.tank||s.ended||!s.orbitComplete||!orbitalElements(s).stable)return false
- s.station={angle:s.z/EARTH_RADIUS+40000/R,start:s.time,complete:false}
+ if(s.station||s.tank||s.ended||!s.orbitComplete||!orbitalElements(s).stable)return false
+ s.station={angle:s.z/EARTH_RADIUS+8000/R,start:s.time,complete:false}
  s.orbitAssist='manual';return true
 }
 export function stationTelemetry(s){
@@ -37,7 +37,7 @@ export function orbitalControl(s,input={},dt=1/60){
   if(!s.omsActive){s.orbitAssist='manual';return input}
   // Inertial relative-position/velocity feedback, expressed in the local radial/tangent basis.
   const r=EARTH_RADIUS+s.y,d=wrap(q.z/EARTH_RADIUS-s.z/EARTH_RADIUS)
-  const closing=Math.min(12,q.distance/45),norm=Math.max(1,q.distance)
+  const closing=Math.min(12,Math.max(0,q.distance-70)/45),norm=Math.max(1,q.distance)
   const ar=(q.radialV+q.radial/norm*closing)/12+MU/r**2-MU/R**2*Math.cos(d)
   const at=(q.tangentV+q.tangent/norm*closing)/12-MU/R**2*Math.sin(d)
   target=Math.atan2(at,ar)
