@@ -73,7 +73,7 @@ function reset(){cameraGestures.reset();staging.reset();planetView.reset();fligh
 function togglePause(){paused=!paused;$('pause').textContent=paused?'RESUME':'PAUSE';accumulator=0;held.clear()}
 function toggleCamera(){setView((view+1)%4)}
 $('oms').addEventListener('click',()=>{if(state.orbitAssist==='rendezvous')selectAssist(state,'manual');if(setOMS(state,!state.omsActive))notify(state.omsActive?'OMS ARMED — SET PITCH AND THROTTLE':'OMS OFF — COASTING')});$('auto').addEventListener('click',toggleAuto);$('ignite').addEventListener('click',launch);$('reset').addEventListener('click',reset);$('pause').addEventListener('click',togglePause);$('camera').addEventListener('click',toggleCamera)
-$('warp').addEventListener('click',()=>{const options=state.tank?[1,4,10]:[1,4,10,25,50,100];warp=safeWarp(state,options[(options.indexOf(warp)+1)%options.length]);$('warp').textContent=warp+'×'})
+$('warp').addEventListener('click',()=>{const options=[1,4,10,25,50,100].filter(x=>safeWarp(state,x)===x);warp=options[(options.indexOf(warp)+1)%options.length];$('warp').textContent=warp+'×'})
 $('mission-next').addEventListener('click',()=>{if(startRendezvous(state)){warp=1;paused=false;$('pause').textContent='PAUSE';notify('MISSION 2 — STATION RENDEZVOUS');hud()}})
 for(const b of document.querySelectorAll('[data-assist]'))b.addEventListener('click',()=>{if(selectAssist(state,b.dataset.assist)){held.clear();warp=1;notify(b.dataset.assist==='rendezvous'?'RENDEZVOUS AUTOPILOT ENGAGED':b.dataset.assist.toUpperCase()+' ATTITUDE');hud()}})
 
@@ -151,6 +151,7 @@ function hud(){
   $('objective').textContent=state.ended?(state.crashed?'Flight ended':'Touchdown'):state.orbitComplete?(o.stable?'ORBIT ESTABLISHED':'ORBIT LOST'):state.reachedSpace?'Achieve target orbit':state.ignited?'Ascent to orbit':'Prepare for launch'
   const mg=missionGuidance(state),st=stationTelemetry(state)
   $('mission-label').textContent=state.station?'MISSION 02 / RENDEZVOUS':'MISSION 01 / ASCENT'
+  $('sim').classList.toggle('orbital-mode',!state.tank&&!state.ended)
   $('orbital-controls').hidden=state.tank||state.ended
   $('mission-next').hidden=!state.orbitComplete||!o.stable||!!state.station
   for(const b of document.querySelectorAll('[data-assist]')){b.hidden=b.dataset.assist==='rendezvous'&&(!state.station||state.station.complete);b.disabled=state.omsFuel<=0;b.setAttribute('aria-pressed',String((state.orbitAssist||'manual')===b.dataset.assist))}
@@ -172,7 +173,7 @@ function frame(now){
       const hadBoosters=state.boosters,hadTank=state.tank
       const wasComplete=state.station?.complete
       step(state,orbitalControl(state,{pitch:axis('right','left'),throttle:axis('more','less')},1/60),1/60)
-      if(!wasComplete&&state.station?.complete){warp=1;notify('MISSION 2 COMPLETE — RENDEZVOUS')}
+      if(!wasComplete&&state.station?.complete){warp=1;accumulator=0;notify('MISSION 2 COMPLETE — RENDEZVOUS')}
       warp=safeWarp(state,warp)
       if(hadBoosters&&!state.boosters)staging.separateBoosters(state)
       if(hadTank&&!state.tank)staging.separateTank(state)
