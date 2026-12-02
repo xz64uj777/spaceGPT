@@ -57,3 +57,16 @@
 
 /* Build 09: compact orbital instruments. */
 .orbit-instruments{border-top:1px solid #44607866;margin-top:9px;padding-top:7px}#orbit-status{font-size:10px;font-weight:800;color:#ffcc83;letter-spacing:.5px}#orbit-status.stable{color:#83ebba}#oms[hidden],#oms-row[hidden]{display:none}#oms[aria-pressed=true]{background:#174e42;border-color:#80e2b1;color:#baffdc}.pilot-row{flex-wrap:wrap}.telemetry{max-height:calc(100dvh - 108px);overflow:auto}.telemetry .stat b{font-size:11px}@media(max-width:700px){.telemetry{max-height:calc(100dvh - 330px)}.orbit-instruments{margin-top:5px;padding-top:5px}#orbit-status{font-size:8px}.telemetry .stat b{font-size:9px}}@media(max-height:540px) and (orientation:landscape){.telemetry{max-height:calc(100dvh - 72px);overflow:auto}.pilot-row{gap:4px}}
+
+/* Build 10: orbital controls replace launch-only controls after cutoff. */
+#orbital-controls[hidden],#mission-next[hidden],#orbital-controls button[hidden]{display:none}
+#orbital-controls{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#mission-next{background:#a4e9d0;color:#082b26;flex:1 0 100%}
+.maneuver-buttons{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+.maneuver-buttons button{flex:1;min-width:0;padding:5px;font-size:9px}
+.maneuver-buttons button[aria-pressed=true]{background:#174e42;color:#baffdc;border-color:#80e2b1}
+#station-data{width:100%;text-align:center;font-weight:700;font-size:10px;color:#f4b7ef}
+.orbital-mode #ignite,.orbital-mode .keys,.orbital-mode .propellant,.orbital-mode #auto{display:none}
+.orbital-mode .controls{max-height:48dvh;overflow-y:auto}
+@media(max-width:700px){.orbital-mode .view-toolbar{top:64px;bottom:auto}.orbital-mode.planet-mode .view-toolbar{top:100px;bottom:auto}.orbital-mode.planet-mode #map-legend{bottom:305px}.orbital-mode.clean-view #map-legend{bottom:65px}}
+@media(max-height:540px) and (orientation:landscape){.orbital-mode .controls{max-height:65dvh}.orbital-mode.planet-mode #map-legend{bottom:8px;max-width:35%;left:18%}.orbital-mode .view-toolbar,.orbital-mode.planet-mode .view-toolbar{top:57px;bottom:auto}}
