@@ -1,12 +1,12 @@
 name: Shuttle simulator - test and publish
 on:
   push:
-    branches: [main]
+    branches: [main, 'mission/**']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: spacegpt-main
+  group: spacegpt-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -24,9 +24,11 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: dist
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
